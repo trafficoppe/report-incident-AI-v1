@@ -29,20 +29,56 @@
             <div class="form-step active" id="step-1">
                 <div class="part-title">พาร์ท 1: ข้อมูลทั่วไปและประเภทเหตุการณ์</div>
                 
-                <!-- 🌟 เพิ่มช่องข้อมูลผู้รายงาน ตรงนี้ -->
                 <label>ชื่อผู้รายงาน:</label>
                 <input type="text" id="recorderName" required placeholder="ระบุชื่อ หรือรหัสพนักงาน">
 
                 <label>เบอร์โทรศัพท์ผู้รายงาน:</label>
                 <input type="tel" id="recorderPhone" required>
-                <!-- ============================ -->
 
-                <label>ชื่อผู้แจ้ง:</label>
-                <input type="text" id="reporterName" value="ไม่มี">
+                <!-- 🌟 1. ย้าย วันที่, ประเภทเหตุการณ์ และเวลา มาต่อตรงนี้ 🌟 -->
+                <label id="lbl_incidentDate">วันที่เกิดเหตุ:</label>
+                <input type="date" id="incidentDate" required>
 
-                <label>เบอร์โทรศัพท์ผู้แจ้ง:</label>
-                <input type="tel" id="reporterPhone" value="ไม่มี">
+                <label>เลือกประเภทเหตุการณ์:</label>
+                <select id="incidentType" required>
+                    <option value="" disabled selected>กรุณาเลือกประเภทเหตุการณ์</option>
+                    <option value="บังคับล้อ">บังคับล้อ</option>
+                    <option value="ปรับ รปภ.">ปรับ รปภ.</option>
+                    <option value="อุบัติเหตุจากยานพาหนะ">อุบัติเหตุจากยานพาหนะ</option>
+                    <option value="จับสัตว์เลื้อยคลาน">จับสัตว์เลื้อยคลาน</option>
+                    <option value="อุบัติเหตุจากการทำงาน">อุบัติเหตุจากการทำงาน</option>
+                    <option value="อุบัติเหตุทั่วไป">อุบัติเหตุทั่วไป</option>
+                    <option value="รับส่งผู้ป่วย">รับส่งผู้ป่วย</option>
+                    <option value="เพลิงไหม้">เพลิงไหม้</option>
+                    <option value="ไฟฟ้าลัดวงจร">ไฟฟ้าลัดวงจร</option>
+                    <option value="ต้นไม้ล้ม">ต้นไม้ล้ม</option>
+                    <option value="ลักทรัพย์">ลักทรัพย์</option>
+                    <option value="ทะเลาะวิวาท">ทะเลาะวิวาท</option>
+                    <option value="ช่วยเหลือพ่วงแบตเตอรรี่">ช่วยเหลือพ่วงแบตเตอรรี่</option>
+                    <option value="อื่นๆ">อื่นๆ</option>
+                </select>
 
+                <div class="time-row">
+    <!-- ใส่ id="div_incidentTime" -->
+    <div id="div_incidentTime">
+        <label id="lbl_incidentTime">เวลาเกิดเหตุ:</label>
+        <input type="text" id="incidentTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required>
+    </div>
+    
+    <!-- ใส่ id="div_reportedTime" -->
+    <div id="div_reportedTime">
+        <label>เวลารับแจ้ง:</label>
+        <input type="text" id="reportedTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required>
+    </div>
+    
+    <!-- ใส่ id="div_arrivalTime" -->
+    <div id="div_arrivalTime">
+        <label>เวลาเข้าถึงที่เกิดเหตุ:</label>
+        <input type="text" id="arrivalTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required>
+    </div>
+</div>
+
+                <!-- 🌟 2. เลื่อนส่วนของผู้แจ้งและช่องทางรับแจ้ง ลงมาไว้ด้านล่างนี้ 🌟 -->
                 <div id="reportChannelSection">
                     <label>ช่องทางรับแจ้ง:</label>
                     <div class="radio-group">
@@ -74,33 +110,7 @@
                     <input type="text" id="reporterDepartment" required placeholder="ระบุคณะ หรือหน่วยงานของผู้แจ้ง">
                 </div>
                 
-                <label id="lbl_incidentDate">วันที่เกิดเหตุ:</label>
-                <input type="date" id="incidentDate" required>
-
-                <label>เลือกประเภทเหตุการณ์:</label>
-                <select id="incidentType" required>
-                    <option value="" disabled selected>กรุณาเลือกประเภทเหตุการณ์</option>
-                    <option value="ปรับ รปภ.">ปรับ รปภ.</option>
-                    <option value="อุบัติเหตุจากยานพาหนะ">อุบัติเหตุจากยานพาหนะ</option>
-                    <option value="จับสัตว์เลื้อยคลาน">จับสัตว์เลื้อยคลาน</option>
-                    <option value="อุบัติเหตุจากการทำงาน">อุบัติเหตุจากการทำงาน</option>
-                    <option value="อุบัติเหตุทั่วไป">อุบัติเหตุทั่วไป</option>
-                    <option value="รับส่งผู้ป่วย">รับส่งผู้ป่วย</option>
-                    <option value="เพลิงไหม้">เพลิงไหม้</option>
-                    <option value="ไฟฟ้าลัดวงจร">ไฟฟ้าลัดวงจร</option>
-                    <option value="ต้นไม้ล้ม">ต้นไม้ล้ม</option>
-                    <option value="ลักทรัพย์">ลักทรัพย์</option>
-                    <option value="ทะเลาะวิวาท">ทะเลาะวิวาท</option>
-                    <option value="ช่วยเหลือพ่วงแบตเตอรรี่">ช่วยเหลือพ่วงแบตเตอรรี่</option>
-                    <option value="อื่นๆ">อื่นๆ</option>
-                </select>
-
-                <div class="time-row">
-                    <div id="div_incidentTime"><label id="lbl_incidentTime">เวลาเกิดเหตุ:</label><input type="text" id="incidentTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required></div>
-                    <div id="div_reportedTime"><label>เวลารับแจ้ง:</label><input type="text" id="reportedTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required></div>
-                    <div id="div_arrivalTime"><label>เวลาเข้าถึงที่เกิดเหตุ:</label><input type="text" id="arrivalTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required></div>
-                </div>
-
+                <!-- สถานที่เกิดเหตุและแผนที่ ยังคงอยู่ด้านล่างสุดของพาร์ทนี้ตามเดิม -->
                 <div id="locationSection">
                     <label id="lbl_location">สถานที่เกิดเหตุ (ระบุเป็นข้อความ):</label>
                     <input type="text" id="location" required placeholder="เช่น หน้าอาคารอธิการบดี">
@@ -114,6 +124,7 @@
                         <div><label>ลองติจูด:</label><input type="text" id="longitude" readonly required placeholder="คลิกบนแผนที่"></div>
                     </div>
                 </div>
+
 
                 <div class="btn-row">
                     <button type="button" class="btn-nav btn-next" onclick="navigateStep('step-1', 'forward')">ถัดไป</button>
@@ -381,6 +392,7 @@
 
         </form>
     </div>
+    
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="config.js"></script>

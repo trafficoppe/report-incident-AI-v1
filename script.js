@@ -162,6 +162,28 @@ document.addEventListener('DOMContentLoaded', () => {
             if(labelIncidentCause) labelIncidentCause.innerText = 'สาเหตุการปรับ:';
             if(penaltyAmountSection) penaltyAmountSection.style.display = 'block';
             
+        } else if (this.value === 'บังคับล้อ') {
+    part3Title.innerText = 'พาร์ท 3: ข้อมูลผู้ได้รับบาดเจ็บ';
+    injuryQuestionLabel.innerText = 'มีผู้ได้รับบาดเจ็บหรือไม่?';
+    labelInjYes.innerText = 'มีผู้ได้รับบาดเจ็บ';
+    labelInjNo.innerText = 'ไม่มีผู้ได้รับบาดเจ็บ';
+    
+    // เปลี่ยนข้อความตรงบรรทัดนี้บรรทัดเดียวครับ
+    if(timeLabel) timeLabel.innerText = 'เวลาที่ พบ:';
+    
+    // สั่งซ่อนเวลา 2 ช่อง
+    if(divReportedTime) divReportedTime.style.display = 'none';
+    if(divArrivalTime) divArrivalTime.style.display = 'none';
+
+            // 🌟 เพิ่มคำสั่งซ่อนช่องทางรับแจ้งและข้อมูลผู้แจ้งตรงนี้ 🌟
+            if(reportChannelSection) reportChannelSection.style.display = 'none';
+            if(reporterTypeAndDeptSection) reporterTypeAndDeptSection.style.display = 'none';
+            
+            // ปลดล็อค required ไม่ให้ฟอร์มติดขัดตอนกดส่ง
+            if(reportedTimeInput) reportedTimeInput.removeAttribute('required');
+            if(arrivalTimeInput) arrivalTimeInput.removeAttribute('required');
+            if(reporterDepartmentInput) reporterDepartmentInput.removeAttribute('required');
+
         } else {
             part3Title.innerText = 'พาร์ท 3: ข้อมูลผู้ได้รับบาดเจ็บ';
             injuryQuestionLabel.innerText = 'มีผู้ได้รับบาดเจ็บหรือไม่?';
@@ -332,7 +354,8 @@ window.navigateStep = function(currentStepId, direction) {
             targetStepId = (direction === 'forward') ? 
                 (incidentType === 'อุบัติเหตุจากยานพาหนะ' ? 'step-2' : 
                 (incidentType === 'จับสัตว์เลื้อยคลาน' ? 'step-animal' : 
-                (incidentType === 'ปรับ รปภ.' ? 'step-guard-penalty' : 'step-3'))) : '';
+                (incidentType === 'ปรับ รปภ.' ? 'step-guard-penalty' : 
+                (incidentType === 'บังคับล้อ' ? 'step-7' : 'step-3')))) : ''; // 🌟 เพิ่มเงื่อนไขบังคับล้อให้ไป step-7
             break;
         case 'step-2':
             targetStepId = (direction === 'forward') ? 'step-3' : 'step-1';
@@ -401,6 +424,7 @@ window.navigateStep = function(currentStepId, direction) {
         case 'step-7':
             if (direction === 'backward') {
                 if (incidentType === 'ปรับ รปภ.') targetStepId = 'step-guard-penalty'; 
+                else if (incidentType === 'บังคับล้อ') targetStepId = 'step-1'; // 🌟 เพิ่มเงื่อนไขบังคับล้อให้ย้อนกลับมา step-1
                 else if (hasInjury === 'มี') targetStepId = (transferMethod === 'ปฐมพยาบาลที่เกิดเหตุ') ? 'step-5' : 'step-6';
                 else targetStepId = (incidentType === 'อุบัติเหตุจากยานพาหนะ') ? 'step-4' : 'step-3';
             }
@@ -526,8 +550,8 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
         const formData = {
             recorderName: getValue('recorderName'),
             recorderPhone: getValue('recorderPhone'),
-            reporterName: getValue('reporterName'),
-            reporterPhone: getValue('reporterPhone'),
+            reporterName: getValue('-'),
+            reporterPhone: getValue('-'),
             reportedVia: finalReportedVia, 
             reporterType: finalReporterType, 
             reporterDepartment: finalReporterDept, 
@@ -600,22 +624,42 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
     }
 });
 
-// ================= ระบบ Autocomplete ชื่อผู้แจ้งและเบอร์โทร =================
-let staffList = [];
+// ================= ระบบ Autocomplete ชื่อผู้รายงาน (พร้อมเบอร์โทรอัตโนมัติ) =================
+const staffNames = [
+    "นายยุทธภูมิ ญานเพิ่ม",
+    "นายศักดิ์นรินทร์ คัญทัพ",
+    "นางสาวพิชญา ดลมินทร์",
+    "นายรวี จำเนียร",
+    "นายอนิน นาควัชระ",
+    "นายชัยเทพ เจียมวีระบรรจยง",
+    "นายศุภชัย เรืองเพชร",
+    "นายอำนาจ แม้นพรม",
+    "นายทรงกลด สุดตา",
+    "นายไกนสอน คชมิตร",
+    "นายสุรชัย สุวรรณราฐ",
+    "นายนพกร เมืองแก้ว",
+    "นายวิฑูรย์ สุวรรณกิจ",
+    "นายบุญฤทธิ์ สายลืมนาม",
+    "นายปิยนันท์ ศรีชุมพวง",
+    "นายบัญชา ฟักเฟื่อง",
+    "นายพชร สาธร",
+    "นายชนสรณ์ เนียมสุภาพ",
+    "นายสถาพร แจ่มใจ",
+    "นายตะวัน ทรัพย์อบรมย์",
+    "นายพรชัย โพธิ์ไซย์",
+    "นางสาวโสภาณา จันทร์ทวีนุช",
+    "นายป้อม แจ่มจรูญ"
+];
 
-async function fetchStaffList() {
-    try {
-        const response = await fetch(CONFIG.API_URL + "?action=getStaff");
-        const res = await response.json();
-        if (res.status === 'success') {
-            staffList = res.data;
-            // 🌟 นำ Autocomplete ไปใช้กับทั้งช่องผู้รายงาน และ ผู้แจ้ง พร้อมระบุ ID ช่องเบอร์โทรที่คู่กัน
-            setupAutocomplete(document.getElementById("recorderName"), staffList, "recorderPhone");
-            setupAutocomplete(document.getElementById("reporterName"), staffList, "reporterPhone");
-        }
-    } catch (error) {
-        console.error("Error fetching staff list:", error);
-    }
+// แปลงรายชื่อให้มีเบอร์โทร 02-441-4400 ติดไปด้วยทุกคน
+let staffList = staffNames.map(name => ({ 
+    name: name, 
+    phone: "02-441-4400" 
+}));
+
+function fetchStaffList() {
+    // นำรายชื่อที่ฝังไว้ไปผูกกับช่อง "ชื่อผู้รายงาน" ทันที
+    setupAutocomplete(document.getElementById("recorderName"), staffList, "recorderPhone");
 }
 
 // 🌟 เพิ่ม parameter: phoneInputId
