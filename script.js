@@ -341,6 +341,11 @@ window.navigateStep = function(currentStepId, direction) {
                 return;
             }
         }
+
+        // OPPE-01-P-11: ตรวจช่องที่เพิ่ม (ทำงานเฉพาะเมื่อโหลด p11.js)
+        if (typeof window.p11ValidateStep === 'function' && !window.p11ValidateStep(currentStepId)) {
+            return;
+        }
     }
 
     // 2. คำนวณเส้นทาง
@@ -476,6 +481,10 @@ function getBase64(file) {
 // ================= ส่งผลลัพธ์ =================
 document.getElementById('incidentForm').addEventListener('submit', async function(e) {
     e.preventDefault();
+    // OPPE-01-P-11: ตรวจช่องที่เพิ่มก่อนส่ง (ทำงานเฉพาะเมื่อโหลด p11.js)
+    if (typeof window.p11ValidateSubmit === 'function' && !window.p11ValidateSubmit()) {
+        return;
+    }
     const submitBtn = document.getElementById('submitBtn');
     submitBtn.innerHTML = "กำลังส่งข้อมูล";
     submitBtn.disabled = true;
@@ -592,7 +601,8 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
         const response = await fetch(CONFIG.API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ data: formData })
+            // OPPE-01-P-11: ข้อมูลใหม่ส่งแยกเป็น p11 คู่กับ data เดิม (data ไม่เปลี่ยน)
+            body: JSON.stringify(typeof window.p11BuildBody === 'function' ? window.p11BuildBody(formData) : { data: formData })
         });
 
         const resData = await response.json();

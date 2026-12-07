@@ -6,6 +6,7 @@
     <title>ระบบรายงานเหตุการณ์แจ้งเหตุ ม.มหิดล</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="p11.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -77,6 +78,39 @@
         <input type="text" id="arrivalTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5" required>
     </div>
 </div>
+
+                <p class="p11-hint" id="p11TimeHint">เวลาเกิดเหตุ เวลารับแจ้ง และเวลาเข้าถึงที่เกิดเหตุ เป็นคนละเวลากัน ให้กรอกเวลาเกิดเหตุตามข้อมูลที่ได้รับจริง ไม่ใช้เวลารับแจ้งหรือเวลาที่บันทึกแทน</p>
+
+                <!-- ===== OPPE-01-P-11: ผลประเมินเบื้องต้น (แยกจากประเภทเหตุการณ์) ===== -->
+                <div id="p11AssessmentSection" class="p11-box" style="display:none;">
+                    <label>ผลประเมินเบื้องต้นตาม OPPE-01-P-11 (เจ้าหน้าที่เป็นผู้เลือก):</label>
+                    <div class="radio-group p11-radio-group">
+                        <input type="radio" id="p11a_general" name="p11Assessment" value="เหตุทั่วไป">
+                        <label for="p11a_general" class="btn-choice">เหตุทั่วไป</label>
+                        <input type="radio" id="p11a_immediate" name="p11Assessment" value="เข้าเกณฑ์แจ้งทันที">
+                        <label for="p11a_immediate" class="btn-choice">เข้าเกณฑ์แจ้งทันที</label>
+                        <input type="radio" id="p11a_unsure" name="p11Assessment" value="ยังไม่แน่ใจ">
+                        <label for="p11a_unsure" class="btn-choice">ยังไม่แน่ใจ</label>
+                    </div>
+                    <details class="p11-criteria">
+                        <summary>ดูเกณฑ์ข้อ 3.10 (แจ้ง COSHEM ทันที)</summary>
+                        <ul>
+                            <li>3.10.1 เลือดออกมาก หรือเลือดออกไม่หยุด</li>
+                            <li>3.10.2 สูญเสียอวัยวะ หรือสงสัยสูญเสียสมรรถภาพการทำงานของอวัยวะ</li>
+                            <li>3.10.3 แผลฉีกขาดรุนแรง</li>
+                            <li>3.10.4 กระดูกหักหรือสงสัยกระดูกหัก หรือแขนขาผิดรูป</li>
+                            <li>3.10.5 หมดสติ หรือมีภาวะคุกคามชีวิตตามข้อมูลที่ได้รับ</li>
+                            <li>3.10.6 ทุพพลภาพหรือเสียชีวิต</li>
+                            <li>3.10.7 เหตุที่เข้าหรืออาจเข้าข้อ 3.6 (อุบัติเหตุร้ายแรงตามประกาศมหาวิทยาลัย)</li>
+                            <li>3.10.8 เหตุคุกคามชีวิตแม้ยังไม่มีผู้บาดเจ็บ เช่น เหตุใช้อาวุธ หรือเหตุทำร้ายตนเองที่มีภัยเฉียบพลัน</li>
+                            <li>3.10.9 ความเสียหายต่อทรัพย์สินที่ไม่สามารถจัดการได้</li>
+                        </ul>
+                        <p>พิจารณาตามสิ่งที่พบหรือได้รับแจ้ง ณ เวลานั้น ไม่ต้องรอการวินิจฉัยหรือผลสอบสวน หากไม่แน่ใจให้ถือว่าเข้าเกณฑ์ ระบบและ AI ไม่เลือกแทนเจ้าหน้าที่</p>
+                    </details>
+                    <div id="p11ImmediateBanner" class="p11-alert" style="display:none;" role="alert">
+                        แจ้ง COSHEM ทันทีตามช่องทางที่กำหนด ไม่ต้องรอกรอกฟอร์มครบ
+                    </div>
+                </div>
 
                 <!-- 🌟 2. เลื่อนส่วนของผู้แจ้งและช่องทางรับแจ้ง ลงมาไว้ด้านล่างนี้ 🌟 -->
                 <div id="reportChannelSection">
@@ -362,6 +396,29 @@
                 <div class="part-title">พาร์ท 7: สาเหตุ ข้อมูลเพิ่มเติม และหลักฐาน</div>
                 <label id="label_incidentCause">สาเหตุของเหตุการณ์:</label>
                 <textarea id="incidentCause" rows="3" placeholder="ระบุสาเหตุของการเกิดเหตุ..."></textarea>
+
+                <!-- ===== OPPE-01-P-11: สถานะข้อมูลสาเหตุ ===== -->
+                <div id="p11CauseSection" class="p11-box" style="display:none;">
+                    <label>สถานะข้อมูลสาเหตุ (ข้อมูลเบื้องต้น ยังไม่ใช่ผลสอบสวน):</label>
+                    <div class="radio-group p11-radio-group">
+                        <input type="radio" id="p11c_unknown" name="p11CauseStatus" value="ยังไม่ทราบ">
+                        <label for="p11c_unknown" class="btn-choice">ยังไม่ทราบ</label>
+                        <input type="radio" id="p11c_prelim" name="p11CauseStatus" value="มีข้อมูลเบื้องต้น">
+                        <label for="p11c_prelim" class="btn-choice">มีข้อมูลเบื้องต้น</label>
+                    </div>
+                    <div id="p11CauseSourceWrap" style="display:none;">
+                        <label for="p11CauseSource">ข้อมูลเบื้องต้นได้มาจาก (ระบุแหล่ง ไม่ต้องใส่ชื่อบุคคล):</label>
+                        <input type="text" id="p11CauseSource" list="p11CauseSourceList" maxlength="200" placeholder="เช่น ผู้แจ้ง, ผู้ประสบเหตุ, ผู้เห็นเหตุการณ์, เจ้าหน้าที่ที่ตรวจพบ, กล้องวงจรปิด">
+                        <datalist id="p11CauseSourceList">
+                            <option value="ผู้แจ้ง"></option>
+                            <option value="ผู้ประสบเหตุ"></option>
+                            <option value="ผู้เห็นเหตุการณ์"></option>
+                            <option value="เจ้าหน้าที่ที่ตรวจพบ"></option>
+                            <option value="กล้องวงจรปิด"></option>
+                        </datalist>
+                        <p class="p11-hint">ช่อง "สาเหตุของเหตุการณ์" ด้านบนให้บันทึกเฉพาะข้อเท็จจริงที่ได้รับ ไม่สรุปสาเหตุหรือความรับผิดก่อนการสอบสวน</p>
+                    </div>
+                </div>
                 
                 <div id="penaltyAmountSection" style="display:none; margin-bottom: 20px;">
                     <label>จำนวนเงินค่าปรับ (บาท):</label>
@@ -370,6 +427,79 @@
 
                 <label>รายละเอียดเหตุการณ์เพิ่มเติม:</label>
                 <textarea id="additionalDetails" rows="4" placeholder="กรอกข้อมูลอื่นๆ ที่เป็นประโยชน์เพิ่มเติม..."></textarea>
+
+                <!-- ===== OPPE-01-P-11: การดำเนินการ การคืนพื้นที่ และบันทึกการแจ้ง COSHEM ===== -->
+                <div id="p11ActionSection" class="p11-box" style="display:none;">
+                    <div class="p11-subtitle">บันทึกการดำเนินการเบื้องต้น (OPPE-01-P-11)</div>
+                    <p class="p11-hint">ข้อมูลส่วนนี้จะแสดงในรายงานประจำวัน ห้ามใส่ชื่อบุคคล เบอร์โทร หรืออาการ/ข้อมูลสุขภาพ</p>
+                    <label for="p11ActionTaken">ทำอะไรไปแล้ว:</label>
+                    <input type="text" id="p11ActionTaken" maxlength="300" placeholder="เช่น ปฐมพยาบาลเบื้องต้น กั้นพื้นที่ เรียกรถพยาบาล">
+                    <label for="p11Coordinated">ประสานหน่วยงานใด:</label>
+                    <input type="text" id="p11Coordinated" maxlength="300" placeholder="เช่น ศูนย์ศาลายา, งานอาคาร, ไม่ได้ประสาน">
+                    <label for="p11Constraints">ข้อจำกัด/อันตรายที่ยังเหลือ:</label>
+                    <input type="text" id="p11Constraints" maxlength="300" placeholder="เช่น ยังมีน้ำมันบนผิวถนน, ไม่มี">
+
+                    <label>การคืนพื้นที่:</label>
+                    <div class="radio-group p11-radio-group">
+                        <input type="radio" id="p11r_none" name="p11AreaReturn" value="ไม่มีการกั้นหรือปิดพื้นที่">
+                        <label for="p11r_none" class="btn-choice">ไม่มีการกั้นหรือปิดพื้นที่</label>
+                        <input type="radio" id="p11r_notyet" name="p11AreaReturn" value="ยังไม่คืนพื้นที่">
+                        <label for="p11r_notyet" class="btn-choice">ยังไม่คืนพื้นที่ / รอยืนยัน</label>
+                        <input type="radio" id="p11r_done" name="p11AreaReturn" value="คืนพื้นที่แล้ว">
+                        <label for="p11r_done" class="btn-choice">คืนพื้นที่แล้ว</label>
+                    </div>
+                    <div id="p11AreaReturnDetails" style="display:none;">
+                        <label for="p11AreaConfirmer">ผู้ยืนยันความพร้อมของพื้นที่ (ตำแหน่ง/หน่วยงาน):</label>
+                        <input type="text" id="p11AreaConfirmer" maxlength="150" placeholder="เช่น หัวหน้างานอาคาร, เจ้าหน้าที่ไฟฟ้า">
+                        <div class="geo-row">
+                            <div><label for="p11AreaReturnDate">วันที่คืนพื้นที่:</label><input type="date" id="p11AreaReturnDate"></div>
+                            <div><label for="p11AreaReturnTime">เวลาคืนพื้นที่:</label><input type="text" id="p11AreaReturnTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5"></div>
+                        </div>
+                        <label for="p11AreaConditions">เงื่อนไขที่ยืนยัน (ถ้าไม่มี ให้พิมพ์ "ไม่มี"):</label>
+                        <input type="text" id="p11AreaConditions" maxlength="300">
+                    </div>
+
+                    <div id="p11CoshemToggleWrap" style="display:none;">
+                        <button type="button" id="p11CoshemToggle" class="p11-link-btn">มีการแจ้ง COSHEM ในเหตุนี้ บันทึกที่นี่</button>
+                    </div>
+                    <div id="p11CoshemSection" style="display:none;">
+                        <div class="p11-subtitle">บันทึกการแจ้ง COSHEM</div>
+                        <div id="p11CoshemBanner" class="p11-alert" style="display:none;" role="alert">
+                            แจ้ง COSHEM ทันทีตามช่องทางที่กำหนด ไม่ต้องรอกรอกฟอร์มครบ
+                        </div>
+                        <p class="p11-hint">ส่วนนี้ใช้บันทึกสิ่งที่เกิดขึ้นจริงเท่านั้น ไม่ใช่ปุ่มแจ้ง COSHEM การส่งฟอร์มนี้หรืออีเมลอัตโนมัติจากระบบไม่ใช่หลักฐานว่า COSHEM รับเรื่องแล้ว</p>
+                        <label>สถานะ:</label>
+                        <div class="radio-group p11-radio-group">
+                            <input type="radio" id="p11s_not" name="p11CoshemStatus" value="ยังไม่ได้แจ้ง">
+                            <label for="p11s_not" class="btn-choice">ยังไม่ได้แจ้ง</label>
+                            <input type="radio" id="p11s_sent" name="p11CoshemStatus" value="แจ้งแล้ว รอตอบรับ">
+                            <label for="p11s_sent" class="btn-choice">แจ้งแล้ว รอตอบรับ</label>
+                            <input type="radio" id="p11s_ack" name="p11CoshemStatus" value="COSHEM รับเรื่องแล้ว">
+                            <label for="p11s_ack" class="btn-choice">COSHEM รับเรื่องแล้ว</label>
+                        </div>
+                        <div id="p11CoshemDetails" style="display:none;">
+                            <div class="geo-row">
+                                <div><label for="p11CoshemDate">วันที่แจ้ง:</label><input type="date" id="p11CoshemDate"></div>
+                                <div><label for="p11CoshemTime">เวลาที่แจ้ง:</label><input type="text" id="p11CoshemTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5"></div>
+                            </div>
+                            <label for="p11CoshemChannel">ช่องทางที่แจ้ง:</label>
+                            <input type="text" id="p11CoshemChannel" list="p11CoshemChannelList" maxlength="100" placeholder="ช่องทางที่ COSHEM กำหนด">
+                            <datalist id="p11CoshemChannelList">
+                                <option value="โทรศัพท์"></option>
+                                <option value="อีเมล"></option>
+                                <option value="LINE"></option>
+                                <option value="แจ้งด้วยตนเอง"></option>
+                            </datalist>
+                            <label for="p11CoshemReceiver">หน่วยงาน/ตำแหน่งผู้รับเรื่อง (ไม่ต้องใส่ชื่อบุคคล):</label>
+                            <input type="text" id="p11CoshemReceiver" maxlength="150" placeholder="เช่น COSHEM, นักอาชีวอนามัย COSHEM">
+                            <label for="p11CoshemRef">เลขอ้างอิงหรือหลักฐานการตอบรับ (ถ้ามี):</label>
+                            <input type="text" id="p11CoshemRef" maxlength="150" placeholder="เช่น เลขเรื่อง, อีเมลตอบรับวันที่ ...">
+                        </div>
+                        <div id="p11CoshemNotYetWarn" class="p11-alert" style="display:none;">
+                            ยังไม่ได้แจ้ง COSHEM: เหตุที่เข้าเกณฑ์หรือยังไม่แน่ใจต้องแจ้งทันที ส่งรายงานนี้ได้ แต่สถานะจะถูกบันทึกว่า "ยังไม่ได้แจ้ง"
+                        </div>
+                    </div>
+                </div>
                 
                 <label>อัปโหลดภาพประกอบ (AI จะตรวจสอบและเบลอข้อมูลส่วนบุคคล):</label>
                 <input type="file" id="incidentImage" accept="image/*">
@@ -400,6 +530,7 @@
     <script src="voice_assistant.js"></script> 
     <script src="report_guide.js"></script>
     <script src="script.js"></script>
+    <script src="p11.js"></script>
     
 </body>
 </html>
