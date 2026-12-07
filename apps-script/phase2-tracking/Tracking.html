@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: 'Sarabun', 'Noto Sans Thai', sans-serif; margin: 0; background: #f3f5f9; color: #1f2937; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 22px; color: #002454; margin: 8px 0 4px; }
+    .muted { color: #6b7280; font-size: 14px; }
+    .card { background: #fff; border-radius: 10px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, textarea { font: inherit; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px; width: 100%; box-sizing: border-box; }
+    textarea { min-height: 60px; }
+    label { display: block; font-weight: 600; margin: 10px 0 4px; font-size: 15px; }
+    button { font: inherit; padding: 9px 16px; border-radius: 6px; border: 0; background: #002454; color: #fff; cursor: pointer; }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    .group-title { font-size: 17px; font-weight: 700; color: #002454; margin: 4px 0 0; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin: 10px 0; }
+    .msg.err { background: #fdecea; color: #8e0000; }
+    .msg.ok { background: #e8f5e9; color: #1b5e20; }
+    .msg.info { background: #e3f2fd; color: #0d47a1; }
+    .ro { background: #f9fafb; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ติดตามอุบัติการณ์ (OPPE-01-P-11)</h1>
+  <div class="muted">ข้อมูลในหน้านี้เก็บในสเปรดชีตจำกัดสิทธิ์ การบันทึกที่นี่ไม่ใช่การส่ง eOffice หรือการแจ้ง COSHEM ให้บันทึกเฉพาะสิ่งที่เกิดขึ้นจริงพร้อมเลขอ้างอิง</div>
+
+  <div class="card">
+    <label for="code">รหัสเหตุการณ์</label>
+    <div class="row">
+      <input id="code" placeholder="INC-YYYYMMDD-HHMMSS" style="flex:1; min-width: 220px;">
+      <button id="loadBtn" type="button">เปิดงาน</button>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="incident" class="card" style="display:none;"></div>
+  <form id="caseForm" style="display:none;"></form>
+  <div id="actions" class="card" style="display:none;">
+    <div class="row">
+      <button id="saveBtn" type="button">บันทึก</button>
+      <button id="notifyBtn" type="button" class="secondary" style="display:none;">ส่งแจ้งเตือนผู้รับผิดชอบ</button>
+    </div>
+    <div class="muted" id="notifyNote" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<script>
+  var state = { code: '', version: 0, editable: [], loaded: null };
+  var initialCode = <?= initialCode ?>; // HtmlService escapes for JS context
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function show(kind, text) { el('msg').innerHTML = text ? '<div class="msg ' + kind + '">' + esc(text) + '</div>' : ''; }
+  function newRequestId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+  }
+
+  function load() {
+    var code = el('code').value.trim();
+    if (!code) return;
+    el('loadBtn').disabled = true;
+    show('info', 'กำลังโหลด...');
+    google.script.run.withSuccessHandler(function (res) {
+      el('loadBtn').disabled = false;
+      if (!res.ok) { show('err', res.message); el('caseForm').style.display = 'none'; el('actions').style.display = 'none'; el('incident').style.display = 'none'; return; }
+      show('', '');
+      render(res);
+    }).withFailureHandler(function () { el('loadBtn').disabled = false; show('err', 'เชื่อมต่อระบบไม่ได้'); }).api_getCase(code);
+  }
+
+  function render(res) {
+    state = { code: res.incident.code, version: res.version, editable: res.editable, loaded: res };
+    el('incident').style.display = 'block';
+    el('incident').innerHTML = '<div><b>รหัส:</b> ' + esc(res.incident.code) + '</div>' +
+      '<div><b>วันที่เกิดเหตุ:</b> ' + esc(res.incident.incidentDate) + ' &nbsp; <b>ประเภท:</b> ' + esc(res.incident.type) + '</div>' +
+      '<div><b>สถานที่:</b> ' + esc(res.incident.location) + '</div>' +
+      '<div class="muted">ผู้ใช้: ' + esc(res.user) + ' (สิทธิ์: ' + esc(res.role) + ')</div>';
+    var groups = {};
+    res.fields.forEach(function (f) { (groups[f.group] = groups[f.group] || []).push(f); });
+    var html = '';
+    Object.keys(groups).forEach(function (g) {
+      html += '<div class="card"><div class="group-title">' + esc(g) + '</div><div class="grid">';
+      groups[g].forEach(function (f) {
+        var v = res.record[f.key] || '';
+        var ro = res.editable.indexOf(f.key) === -1;
+        var attrs = ' id="f_' + f.key + '" data-key="' + f.key + '"' + (ro ? ' disabled class="ro"' : '');
+        var input;
+        if (f.type === 'enum') {
+          input = '<select' + attrs + '><option value="">— ยังไม่บันทึก —</option>' + f.values.map(function (o) {
+            return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>';
+          }).join('') + '</select>';
+        } else if (f.key === 'restrictedNotes' || f.key === 'correctiveAction' || f.key === 'effectivenessNote') {
+          input = '<textarea' + attrs + '>' + esc(v) + '</textarea>';
+        } else {
+          var ph = f.type === 'datetime' ? 'YYYY-MM-DD HH:MM' : f.type === 'date' ? 'YYYY-MM-DD' : f.type === 'ref' ? 'เลขอ้างอิง/ที่เก็บเอกสาร' : '';
+          input = '<input' + attrs + ' value="' + esc(v) + '" placeholder="' + ph + '">';
+        }
+        html += '<div><label for="f_' + f.key + '">' + esc(f.label) + '</label>' + input + '</div>';
+      });
+      html += '</div></div>';
+    });
+    el('caseForm').innerHTML = html;
+    el('caseForm').style.display = 'block';
+    el('actions').style.display = 'block';
+    el('saveBtn').disabled = res.editable.length === 0;
+    el('notifyBtn').style.display = res.canNotify ? 'inline-block' : 'none';
+    el('notifyNote').textContent = res.notifyEnabled ? '' : 'ระบบแจ้งเตือนทางอีเมลยังปิดอยู่ (รอยืนยันผู้รับและข้อความ)';
+  }
+
+  function save() {
+    var updates = {};
+    var rec = state.loaded.record;
+    state.editable.forEach(function (k) {
+      var node = el('f_' + k);
+      if (node && String(node.value) !== String(rec[k] || '')) updates[k] = node.value;
+    });
+    if (!Object.keys(updates).length) { show('info', 'ไม่มีการเปลี่ยนแปลง'); return; }
+    var btn = el('saveBtn');
+    btn.disabled = true; // กันกดซ้ำ
+    var requestId = newRequestId();
+    show('info', 'กำลังบันทึก...');
+    google.script.run.withSuccessHandler(function (res) {
+      if (!res.ok) { btn.disabled = false; show('err', res.message); return; }
+      var note = res.duplicate ? res.message : 'บันทึกแล้ว (ฉบับที่ ' + res.version + ')';
+      if (res.assignmentChanged) note += ' — เปลี่ยนผู้รับผิดชอบแล้ว กด "ส่งแจ้งเตือนผู้รับผิดชอบ" แยกต่างหาก';
+      show('ok', note);
+      load();
+    }).withFailureHandler(function () { btn.disabled = false; show('err', 'เชื่อมต่อระบบไม่ได้ ยังไม่แน่ใจว่าบันทึกสำเร็จ กรุณาโหลดงานใหม่ก่อนแก้อีกครั้ง'); })
+      .api_saveCase(state.code, updates, requestId, state.version);
+  }
+
+  function notify() {
+    var btn = el('notifyBtn');
+    btn.disabled = true;
+    google.script.run.withSuccessHandler(function (res) {
+      btn.disabled = false;
+      if (!res.ok) { show('err', res.message); return; }
+      var text = { sent: 'ส่งแจ้งเตือนแล้ว', 'already-sent': res.message, disabled: res.message, failed: res.message }[res.status] || res.status;
+      show(res.status === 'failed' ? 'err' : 'info', text);
+    }).withFailureHandler(function () { btn.disabled = false; show('err', 'เชื่อมต่อระบบไม่ได้'); }).api_sendAssignmentNotice(state.code);
+  }
+
+  el('loadBtn').addEventListener('click', load);
+  el('saveBtn').addEventListener('click', save);
+  el('notifyBtn').addEventListener('click', notify);
+  el('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); });
+  if (initialCode) { el('code').value = initialCode; load(); }
+</script>
+</body>
+</html>
