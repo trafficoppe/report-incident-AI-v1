@@ -64,7 +64,7 @@
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
   }
 
-  function load(savedNote, retrySummary) {
+  function load(savedNote) {
     var code = el('code').value.trim();
     if (!code) return;
     el('loadBtn').disabled = true;
@@ -73,9 +73,11 @@
       el('loadBtn').disabled = false;
       if (!res.ok) { show('err', res.message); el('caseForm').style.display = 'none'; el('actions').style.display = 'none'; el('incident').style.display = 'none'; return; }
       render(res);
-      el('syncBtn').hidden = !retrySummary;
-      if (typeof savedNote === 'string') show('ok', savedNote);
-      else show('', '');
+      var pending = res.publicWriteback === 'pending' || res.publicWriteback === 'skipped-no-header';
+      el('syncBtn').hidden = !pending || !res.canSyncSummary;
+      var status = pending ? 'รายละเอียดบันทึกแล้ว แต่สรุปในชีตหลักยังไม่อัปเดต' : '';
+      if (typeof savedNote === 'string') show('ok', [savedNote, status].filter(Boolean).join(' '));
+      else show(pending ? 'info' : '', status);
     }).withFailureHandler(function () { el('loadBtn').disabled = false; show('err', 'เชื่อมต่อระบบไม่ได้'); }).api_getCase(code);
   }
 
@@ -134,9 +136,7 @@
       if (!res.ok) { btn.disabled = false; show('err', res.message); return; }
       var note = res.duplicate ? res.message : 'บันทึกแล้ว (ฉบับที่ ' + res.version + ')';
       if (res.assignmentChanged) note += ' — เปลี่ยนผู้รับผิดชอบแล้ว กด "ส่งแจ้งเตือนผู้รับผิดชอบ" แยกต่างหาก';
-      var pending = res.publicWriteback === 'pending' || res.publicWriteback === 'skipped-no-header';
-      if (pending) note += ' รายละเอียดบันทึกแล้ว แต่สรุปในชีตหลักยังไม่อัปเดต';
-      load(note, pending);
+      load(note);
     }).withFailureHandler(function () { btn.disabled = false; show('err', 'เชื่อมต่อระบบไม่ได้ ยังไม่แน่ใจว่าบันทึกสำเร็จ กรุณาโหลดงานใหม่ก่อนแก้อีกครั้ง'); })
       .api_saveCase(state.code, updates, requestId, state.version);
   }
