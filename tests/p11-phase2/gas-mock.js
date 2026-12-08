@@ -26,9 +26,10 @@ class MockRange {
   setNumberFormat(f) { this.sheet.formats[`${this.row},${this.col}`] = f; return this; }
 }
 
+let sheetSeq = 0;
 class MockSheet {
   constructor(name, rows, maxCols) {
-    this.name = name; this.rows = rows.map(r => r.slice()); this.formats = {};
+    this.sheetId = ++sheetSeq; this.name = name; this.rows = rows.map(r => r.slice()); this.formats = {};
     this.maxCols = maxCols || Math.max(...rows.map(r => r.length), 1);
     this.writes = [];
   }
@@ -39,6 +40,7 @@ class MockSheet {
     const row = this.rows[r - 1]; while (row.length < c) row.push('');
     row[c - 1] = v; this.writes.push({ r, c, v });
   }
+  getSheetId() { return this.sheetId; }
   getName() { return this.name; }
   getRange(r, c, nr, nc) { return new MockRange(this, r, c, nr || 1, nc || 1); }
   getLastRow() { for (let i = this.rows.length; i > 0; i--) if (this.rows[i - 1].some(x => String(x) !== '')) return i; return 0; }
@@ -67,6 +69,22 @@ function makeEnv({ active, byId = {}, user = '', props = {}, mailFails = false, 
       getActiveSpreadsheet: () => active,
       openById: (id) => { if (!byId[id]) throw new Error('no access ' + id); return byId[id]; },
     },
+    Sheets: { Spreadsheets: { batchUpdate: ({requests}, id) => {
+      if (env.__failBatchId === id) throw new Error('batch rejected');
+      const file = byId[id];
+      if (!file) throw new Error('missing file');
+      const instructions = requests.map(req => {
+        const op = req.updateCells || req.appendCells;
+        const sheet = file.sheets.find(s => s.sheetId === (op.start?.sheetId ?? op.sheetId));
+        if (!sheet || op.fields !== 'userEnteredValue') throw new Error('invalid request');
+        const rn = op.start ? op.start.rowIndex + 1 : sheet.getLastRow() + 1;
+        const cn = op.start ? op.start.columnIndex + 1 : 1;
+        return [sheet, rn, cn, op.rows.map(r => r.values.map(c => c.userEnteredValue.stringValue ?? c.userEnteredValue.numberValue))];
+      });
+      instructions.forEach(([sheet,r,c,vals]) => sheet.getRange(r,c,vals.length,vals[0].length).setValues(vals));
+      if (env.__loseReceiptId === id) throw new Error('transport lost after commit');
+      return {};
+    } } },
     Session: { getActiveUser: () => ({ getEmail: () => env.__user }), getEffectiveUser: () => ({ getEmail: () => 'owner@mahidol.ac.th' }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (k in propStore ? propStore[k] : null), setProperty: (k, v) => { propStore[k] = String(v); }, getProperties: () => Object.assign({}, propStore) }) },
     LockService: { getScriptLock: () => ({ tryLock: () => { if (lockHeld) return false; lockHeld = true; return true; }, waitLock: () => { if (lockHeld) throw new Error('lock timeout'); lockHeld = true; }, releaseLock: () => { lockHeld = false; } }) },
