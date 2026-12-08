@@ -42,9 +42,10 @@
         show('p11ImmediateBanner', immediate);
         show('p11CoshemBanner', immediate);
 
-        var coshemVisible = applicable && (immediate || coshemManuallyOpened);
+        var hasCoshemRecord = radio('p11CoshemStatus') !== '';
+        var coshemVisible = applicable && (immediate || coshemManuallyOpened || hasCoshemRecord);
         show('p11CoshemSection', coshemVisible);
-        show('p11CoshemToggleWrap', applicable && !immediate && !coshemManuallyOpened);
+        show('p11CoshemToggleWrap', applicable && !coshemVisible);
 
         show('p11CauseSourceWrap', radio('p11CauseStatus') === 'มีข้อมูลเบื้องต้น');
         show('p11AreaReturnDetails', radio('p11AreaReturn') === 'คืนพื้นที่แล้ว');
