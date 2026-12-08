@@ -271,7 +271,9 @@ function api_getCase(code) {
       record: p11t_visibleRecord_(role, found.record), version: found.record ? found.record.version : 0,
       fields: fields, editable: editable,
       notifyEnabled: p11t_props_().notifyEnabled,
-      canNotify: role === 'admin' || role === 'editor'
+      canNotify: role === 'admin' || role === 'editor',
+      publicWriteback: p11t_publicState_(main, found.record),
+      canSyncSummary: !!found.record && p11t_props_().publishSummary && (role === 'admin' || role === 'editor')
     };
   });
 }
@@ -387,13 +389,36 @@ function p11t_tryPublish_(main, status, dateStr) {
   catch (_) { return 'pending'; }
 }
 
-/** เขียนเฉพาะค่าสถานะที่อนุญาต และอัปเดตทั้งคู่ในครั้งเดียว */
-function p11t_writePublic_(main, status, dateStr) {
+/** หาตำแหน่งสองคอลัมน์เฉพาะหลัง AH เท่านั้น */
+function p11t_publicColumn_(main) {
   var h = main.header;
   var s = h.indexOf(P11T.PUBLIC_HEADERS.status), u = h.indexOf(P11T.PUBLIC_HEADERS.updated);
-  if (s < 34 || u !== s + 1 || h.lastIndexOf(h[s]) !== s || h.lastIndexOf(h[u]) !== u) return 'skipped-no-header';
-  var codeIndex = h.indexOf(P11T.MAIN_HEADERS.code);
-  if (codeIndex < 0 || main.sheet.getRange(main.rowNumber, codeIndex + 1).getValue() !== main.summary.code) return 'pending';
+  return s >= 34 && u === s + 1 && h.lastIndexOf(h[s]) === s && h.lastIndexOf(h[u]) === u ? s : -1;
+}
+
+function p11t_publicRowMatches_(main) {
+  var codeIndex = main.header.indexOf(P11T.MAIN_HEADERS.code);
+  return codeIndex >= 0 && main.sheet.getRange(main.rowNumber, codeIndex + 1).getValue() === main.summary.code;
+}
+
+function p11t_publicState_(main, rec) {
+  if (!p11t_props_().publishSummary) return 'disabled';
+  if (!rec) return 'no-record';
+  try {
+    var s = p11t_publicColumn_(main);
+    if (s < 0) return 'skipped-no-header';
+    if (!p11t_publicRowMatches_(main)) return 'pending';
+    var values = main.sheet.getRange(main.rowNumber, s + 1, 1, 2).getValues()[0];
+    return values[0] === (rec.caseStatus || '') && values[1] === String(rec.updatedAt).slice(0, 10) ?
+      'written' : 'pending';
+  } catch (_) { return 'pending'; }
+}
+
+/** เขียนเฉพาะค่าสถานะที่อนุญาต และอัปเดตทั้งคู่ในครั้งเดียว */
+function p11t_writePublic_(main, status, dateStr) {
+  var s = p11t_publicColumn_(main);
+  if (s < 0) return 'skipped-no-header';
+  if (!p11t_publicRowMatches_(main)) return 'pending';
   var allowed = ['เปิด', 'อยู่ระหว่างดำเนินการ', 'รอผลตรวจประสิทธิผล', 'ปิดงาน'];
   if ((status && allowed.indexOf(status) === -1) || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return 'pending';
   Sheets.Spreadsheets.batchUpdate({requests:[{updateCells:{
