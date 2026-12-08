@@ -1,6 +1,6 @@
 # OPPE-01-P-11 ระยะที่ 2 — หน้าติดตามสำหรับเจ้าหน้าที่
 
-สถานะ: **ยังไม่ได้ติดตั้ง** ทดสอบแล้วกับสเปรดชีตจำลองเท่านั้น
+สถานะ: **ร่างสำหรับทดสอบแยก ยังไม่ได้ติดตั้ง** ห้ามชี้ชุดทดสอบไปยังชีตจริงและห้ามใช้ข้อมูลเหตุจริง
 ระยะนี้แยกจากระยะที่ 1 ทั้งหมด: ไม่แก้ฟอร์ม ไม่แก้หน้า PDF ไม่แก้โปรเจกต์ "ฟอร์มรายงานเหตุการณ์AI"
 
 ## โครงสร้าง
@@ -44,15 +44,21 @@
 - อีเมลส่งจากบัญชีเจ้าของโปรเจกต์ (Execute as: Me)
 - งานอีเมลสั้นถึง rawee.jum / pichaya.don เป็นงานแยก โค้ดนี้ไม่เกี่ยวข้องและไม่ส่งถึงสองบัญชีนี้
 
-## ขั้นติดตั้ง (หลังอนุมัติเท่านั้น)
+## การบันทึกและการยืนยันผล
+
+- Cases กับ AuditLog เขียนผ่าน Google Sheets API ในคำขอเดียวกับไฟล์จำกัดสิทธิ์ ถ้ายืนยันไม่ได้ให้เปิดรหัสเดิมตรวจสอบ ไม่สร้างเหตุใหม่
+- การส่งสถานะกลับชีตหลักปิดโดยค่าเริ่มต้น (`PUBLISH_SUMMARY=false`) และแยกจากการบันทึกรายละเอียด ถ้าเปิดและส่งไม่สำเร็จ ให้กด “อัปเดตสรุปอีกครั้ง” จากผลบันทึก ไม่ต้องบันทึกรายละเอียดซ้ำ
+- ข้อมูลที่อนุญาตให้ส่งกลับมีเพียงค่าสถานะจากรายการที่กำหนดและวันที่อัปเดต ห้ามเปิดการส่งสรุปจนกว่าจะตกลงข้อมูลที่เผยแพร่ได้ และทดสอบในไฟล์สมมติแล้ว
+
+## ขั้นติดตั้งในสภาพแวดล้อมทดสอบก่อนเท่านั้น
 
 1. สร้าง Google Sheet ใหม่ในบัญชีมหิดลของผู้ดูแล ตั้งการแชร์เป็น **Restricted** แชร์เฉพาะคนที่จำเป็น
 2. สร้างโปรเจกต์ Apps Script ใหม่ **ด้วยบัญชี @mahidol.ac.th** (ถ้าเป็นบัญชี gmail ระบบจะอ่านอีเมลผู้ใช้ไม่ได้และปฏิเสธทุกคน) วาง `Code.gs` และสร้างไฟล์ HTML ชื่อ `Tracking` วาง `Tracking.html`
-3. Project Settings → Script Properties ใส่ `MAIN_SPREADSHEET_ID`, `RESTRICTED_SPREADSHEET_ID`, `ALLOWED_DOMAIN=mahidol.ac.th`, `NOTIFY_ENABLED=false`
-4. Run `p11t_setupRestricted` แล้วใส่รายชื่อในแท็บ ACL (email, role, active=TRUE)
-5. Deploy → New deployment → Web app: Execute as **Me**, Who has access **Anyone within Mahidol University** แล้วนำ URL ใส่ `TRACKING_URL`
-6. (ถ้าต้องการให้ PDF/ชีตหลักเห็นสถานะสรุป) Run `p11t_setupPublicHeaders` — เพิ่ม 2 หัวคอลัมน์ต่อท้ายชีตหลัก
-7. เปิด `NOTIFY_ENABLED=true` เมื่อยืนยันผู้รับและข้อความแล้วเท่านั้น
+3. ใน Apps Script โปรเจกต์แยก เพิ่มบริการ **Google Sheets API (Sheets v4)** และอนุญาตด้วยบัญชีมหิดลที่ได้รับอนุญาตให้จัดการโครงการทดสอบ ไม่เปิดบริการใน Apps Script เดิม
+4. Project Settings → Script Properties ใส่ `MAIN_SPREADSHEET_ID` (ชีตต้นทางสมมติ), `RESTRICTED_SPREADSHEET_ID` (อีกไฟล์หนึ่ง), `ALLOWED_DOMAIN=mahidol.ac.th`, `NOTIFY_ENABLED=false`, `PUBLISH_SUMMARY=false`
+5. Run `p11t_setupRestricted` แล้วใส่รายชื่อในแท็บ ACL (email, role, active=TRUE)
+6. Deploy → New deployment → Web app: Execute as **Me**, Who has access **Anyone within Mahidol University** แล้วนำ URL ใส่ `TRACKING_URL`
+7. ทดสอบบัญชีมีสิทธิ์กับไม่มีสิทธิ์ ตรวจบันทึก, การขาดการตอบกลับ, รายงานเก่า, และ PDF แบบอ่านจากไฟล์สมมติ ก่อนพิจารณาขึ้นระบบจริง คงอีเมลปิดไว้
 
 ## ย้อนกลับ
 
