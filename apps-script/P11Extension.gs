@@ -1,20 +1,4 @@
-/**
- * P11Extension.gs — ส่วนเสริมตาม OPPE-01-P-11 (ระยะที่ 1)
- *
- * วางเป็น "ไฟล์ใหม่" ในโปรเจกต์ Apps Script "ฟอร์มรายงานเหตุการณ์AI"
- * ไม่แทนที่ไฟล์เดิม ไม่แก้ doPost ส่วนบันทึกเดิม ไม่แก้ AI และไม่แก้อีเมลเดิม
- *
- * การทำงาน
- *  - ฟอร์มรุ่นใหม่ส่ง { data: <ข้อมูลเดิม>, p11: <ข้อมูลใหม่> }
- *    โค้ดเดิมอ่านเฉพาะ data จึงทำงานเหมือนเดิม
- *  - หลังโค้ดเดิมบันทึกแถวและสร้างรหัสเหตุการณ์ (คอลัมน์ AG) แล้ว
- *    ให้เรียก p11_afterSave(payload, incidentCode) หนึ่งบรรทัด (ดู README)
- *  - ฟังก์ชันนี้เขียนเฉพาะคอลัมน์ใหม่ต่อท้าย (หาโดยชื่อหัวคอลัมน์)
- *    ไม่แตะ A:AH ไม่เขียนทับช่องที่มีค่าแตกต่าง และไม่เก็บข้อความอิสระในชีตเปิดอ่าน
- *  - ฟอร์มรุ่นเก่าที่ไม่ส่ง p11: ข้ามโดยไม่ทำอะไร
- *  - หากรหัสไม่พบหรือพบมากกว่า 1 แถว: หยุด ไม่เลือกแถวเอง และคืนค่า error
- *  - ข้อผิดพลาดของส่วนนี้ไม่ทำให้การบันทึกเดิมล้ม (ผู้เรียกครอบ try/catch)
- */
+/** P‑11 optional, controlled intake fields. Prepare them before the one legacy append. */
 
 var P11_CONFIG = {
   // ใช้เมื่อสคริปต์ไม่ได้ผูกกับชีต (getActiveSpreadsheet คืน null)
@@ -57,6 +41,13 @@ var P11_CONFIG = {
   ],
 
   ALLOWED: {
+    causeSource: ["ผู้แจ้ง","ผู้ประสบเหตุ","ผู้เห็นเหตุการณ์","เจ้าหน้าที่ที่ตรวจพบ","กล้องวงจรปิด","หลายแหล่ง"],
+    actionTaken: ["ปฐมพยาบาลเบื้องต้น","กั้นพื้นที่","จัดการจราจร","ประสานรถพยาบาล","ช่วยเหลือและกั้นพื้นที่","ดำเนินการหลายอย่าง","ไม่ได้ดำเนินการ"],
+    coordinated: ["ไม่ได้ประสาน","ศูนย์ศาลายา","หน่วยงานเจ้าของพื้นที่","งานอาคารหรือช่าง","หน่วยแพทย์ฉุกเฉิน","COSHEM","หลายหน่วยงาน"],
+    constraints: ["ไม่มีข้อจำกัดที่ทราบ","ยังมีอันตรายคงเหลือ","รอหน่วยงานตรวจสอบ"],
+    areaConfirmer: ["เจ้าของพื้นที่","หัวหน้างาน","เจ้าหน้าที่เทคนิค","หน่วยงานผู้รับผิดชอบ"],
+    areaConditions: ["ไม่มีเงื่อนไขเพิ่มเติม","เปิดใช้บางส่วน","เปิดใช้โดยมีมาตรการควบคุม","เฝ้าระวังต่อ"],
+    coshemChannel: ["โทรศัพท์","อีเมล","LINE","แจ้งด้วยตนเอง","ช่องทางอื่นที่กำหนด"],
     assessment: ['เหตุทั่วไป', 'เข้าเกณฑ์แจ้งทันที', 'ยังไม่แน่ใจ'],
     causeStatus: ['ยังไม่ทราบ', 'มีข้อมูลเบื้องต้น'],
     areaReturnStatus: ['ไม่มีการกั้นหรือปิดพื้นที่', 'ยังไม่คืนพื้นที่', 'คืนพื้นที่แล้ว'],
@@ -75,36 +66,29 @@ function p11_buildValues_(src, type) {
   var safe = { formVersion: src.formVersion };
   var enums = Object.keys(P11_CONFIG.ALLOWED);
   for (var i = 0; i < enums.length; i++) {
-    var k = enums[i], v = src[k] || '';
-    if (k === 'coshemStatus' && v === '') continue;
+    var k = enums[i], v = src[k];
+    if (v === '' || v == null) continue;
     if (P11_CONFIG.ALLOWED[k].indexOf(v) === -1) return { ok: false, reason: 'invalid-selection' };
     safe[k] = v;
   }
-  if (safe.assessment !== 'เหตุทั่วไป' && !safe.coshemStatus) return { ok: false, reason: 'coshem-status-required' };
+  if (safe.causeStatus !== 'มีข้อมูลเบื้องต้น') delete safe.causeSource;
   if (safe.areaReturnStatus === 'คืนพื้นที่แล้ว') {
     safe._areaReturnAt = p11_datetime_(src.areaReturnDate, src.areaReturnTime);
-    if (!safe._areaReturnAt || !p11_hasText_(src.areaConfirmer) || !p11_hasText_(src.areaConditions)) {
-      return { ok: false, reason: 'area-return-details-required' };
-    }
+    if ((src.areaReturnDate || src.areaReturnTime) && !safe._areaReturnAt) return { ok: false, reason: 'invalid-area-datetime' };
+  } else {
+    delete safe.areaConfirmer;
+    delete safe.areaConditions;
   }
   if (safe.coshemStatus && safe.coshemStatus !== 'ยังไม่ได้แจ้ง') {
     safe._coshemAt = p11_datetime_(src.coshemDate, src.coshemTime);
-    if (!safe._coshemAt || !p11_hasText_(src.coshemChannel) ||
-        (safe.coshemStatus === 'COSHEM รับเรื่องแล้ว' && !p11_hasText_(src.coshemReceiver))) {
-      return { ok: false, reason: 'coshem-notification-details-required' };
-    }
+    if ((src.coshemDate || src.coshemTime) && !safe._coshemAt) return { ok: false, reason: 'invalid-coshem-datetime' };
+  } else {
+    delete safe.coshemChannel;
   }
-  var privateKeys = ['causeSource', 'actionTaken', 'coordinated', 'constraints', 'areaConfirmer',
-    'areaConditions', 'coshemChannel', 'coshemReceiver', 'coshemRef'];
-  return {
-    ok: true,
-    restrictedPending: privateKeys.some(function(k) { return p11_hasText_(src[k]); }),
-    values: P11_CONFIG.NEW_HEADERS.map(function(h) { return safe[h.key] || ''; })
-  };
-}
-
-function p11_hasText_(v) {
-  return typeof v === 'string' && v.trim().length > 0;
+  if (!Object.keys(safe).some(function(k) { return k !== 'formVersion' && safe[k]; })) {
+    return { ok: true, skipped: 'no-values' };
+  }
+  return { ok: true, values: P11_CONFIG.NEW_HEADERS.map(function(h) { return safe[h.key] || ''; }) };
 }
 
 function p11_datetime_(d, t) {
@@ -114,69 +98,27 @@ function p11_datetime_(d, t) {
   return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === d ? d + ' ' + t : '';
 }
 
-function p11_afterSave(payload, incidentCode) {
-  if (!payload || !Object.prototype.hasOwnProperty.call(payload, 'p11')) {
-    return { ok: true, status: 'skipped', skipped: 'no-p11' };
-  }
-  var code = String(incidentCode || '').trim();
-  if (!/^INC-\d{8}-\d{6}$/.test(code)) return p11_fail_('invalid-code');
-  var type = payload.data && payload.data.incidentType;
-  var built = p11_buildValues_(payload.p11, type);
-  if (!built.ok) return p11_fail_(built.reason);
-  if (built.skipped) return { ok: true, status: 'skipped', skipped: built.skipped };
-
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(2000)) return p11_fail_('busy');
+function p11_prepareAppend_(sheet, payload, type) {
+  if (!payload || !Object.prototype.hasOwnProperty.call(payload, 'p11')) return {status: 'skipped'};
   try {
-    var sheet = p11_sheet_();
-    if (!sheet) return p11_fail_('sheet-not-found');
-    var orig = P11_CONFIG.EXPECTED_ORIGINAL_HEADERS;
-    var expected = orig.concat(P11_CONFIG.NEW_HEADERS.map(function(h) { return h.header; }));
-    if (sheet.getLastColumn() < expected.length) return p11_fail_('headers-missing');
-    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    if (!expected.every(function(h, i) { return String(headers[i]).trim() === h; }) ||
-        headers.slice(expected.length).some(function(h) { return expected.indexOf(String(h).trim()) >= 0; })) {
+    var built = p11_buildValues_(payload.p11, type);
+    if (!built.ok) return p11_fail_(built.reason);
+    if (built.skipped) return {status:'skipped'};
+    var expected = P11_CONFIG.EXPECTED_ORIGINAL_HEADERS.concat(P11_CONFIG.NEW_HEADERS.map(function(h){return h.header;}));
+    if (sheet.getMaxColumns() < expected.length) return p11_fail_('headers-missing');
+    var header = sheet.getRange(1,1,1,Math.max(expected.length,sheet.getLastColumn()));
+    var values = header.getDisplayValues()[0];
+    var formulas = header.getFormulas()[0];
+    if (!expected.every(function(h,i){return h === String(values[i]).trim() && !formulas[i];}) ||
+        values.slice(expected.length).some(function(h){return expected.indexOf(String(h).trim()) >=0;})) {
       return p11_fail_('headers-changed-or-duplicate');
     }
-
-    var last = sheet.getLastRow();
-    if (last < 2) return p11_fail_('code-not-found');
-    var idCol = orig.indexOf(P11_CONFIG.CODE_HEADER) + 1;
-    var hits = sheet.getRange(2, idCol, last - 1, 1).createTextFinder(code)
-      .matchEntireCell(true).matchCase(true).findAll();
-    if (hits.length !== 1) return p11_fail_(hits.length ? 'code-duplicate' : 'code-not-found');
-    var row = hits[0].getRow();
-    var range = sheet.getRange(row, orig.length + 1, 1, built.values.length);
-    var actual = range.getValues()[0];
-    var receipt = { ok: true, status: built.restrictedPending ? 'restricted-details-pending' : 'saved' };
-    if (range.getFormulas()[0].some(function(f) { return !!f; })) return p11_fail_('target-has-formula');
-    if (p11_sameRow_(actual, built.values)) {
-      receipt.replayed = true;
-      return receipt;
-    }
-    if (actual.some(function(v) { return v !== ''; })) return p11_fail_('target-conflict');
-    if (sheet.getRange(row, idCol).getValue() !== code) return p11_fail_('row-changed');
-    range.setNumberFormat('@');
-    range.setValues([built.values]);
-    SpreadsheetApp.flush();
-    if (!p11_sameRow_(range.getValues()[0], built.values) || sheet.getRange(row, idCol).getValue() !== code) {
-      return p11_fail_('readback-unconfirmed');
-    }
-    return receipt;
-  } catch (error) {
-    return p11_fail_('write-unconfirmed');
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-function p11_sameRow_(a, b) {
-  return a.length === b.length && a.every(function(v, i) { return v === b[i]; });
+    return {status:'ready', values:built.values};
+  } catch (err) { return p11_fail_('schema-unconfirmed'); }
 }
 
 function p11_sheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(P11_CONFIG.SPREADSHEET_ID);
-  return ss.getSheetByName(P11_CONFIG.SHEET_NAME);
+  return p11IncidentSheet_(SpreadsheetApp.openById(P11_CONFIG.SPREADSHEET_ID), 480256005);
 }
 
 function p11_fail_(reason) {
@@ -187,7 +129,7 @@ function p11_fail_(reason) {
 /**
  * ตรวจอย่างเดียว ไม่เขียนอะไร — ให้เจ้าของบัญชีกด Run ดูผลใน Execution log ก่อนตั้งค่า
  */
-function p11_checkSetup() {
+function p11_checkSetup_() {
   var r = p11_inspect_();
   console.log(JSON.stringify(r, null, 2));
   return r;
@@ -197,7 +139,7 @@ function p11_checkSetup() {
  * ตั้งหัวคอลัมน์ใหม่ต่อท้าย AH (ครั้งเดียว) — เจ้าของบัญชีกด Run เองหลังอนุมัติ
  * ไม่แตะ A:AH ไม่ย้ายคอลัมน์ ไม่เติมข้อมูลย้อนหลัง
  */
-function p11_setupHeaders() {
+function p11_setupHeaders_() {
   var r = p11_inspect_();
   if (!r.ok) { console.log(JSON.stringify(r, null, 2)); return r; }
   if (r.alreadySetUp) { console.log('ตั้งค่าไว้แล้ว ไม่เปลี่ยนแปลง'); return r; }
@@ -234,9 +176,10 @@ function p11_inspect_() {
 
   var lastRow = sheet.getLastRow();
   if (avail && lastRow >= 2) {
-    var data = sheet.getRange(2, startCol, lastRow - 1, avail).getValues();
+    var existing = sheet.getRange(2, startCol, lastRow - 1, avail);
+    var data = existing.getValues(), formulas = existing.getFormulas();
     for (var r = 0; r < data.length; r++) for (var c = 0; c < data[r].length; c++) {
-      if (String(data[r][c]).trim() !== '') return { ok: false, reason: 'target-columns-have-data', row: r + 2, col: startCol + c };
+      if (String(data[r][c]).trim() !== '' || formulas[r][c]) return { ok: false, reason: 'target-columns-have-data', row: r + 2, col: startCol + c };
     }
   }
   return { ok: true, alreadySetUp: false, startCol: startCol, willAddColumns: Math.max(0, startCol + n - 1 - maxCols) };
