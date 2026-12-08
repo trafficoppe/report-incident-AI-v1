@@ -44,7 +44,7 @@
 
         var coshemVisible = applicable && (immediate || coshemManuallyOpened);
         show('p11CoshemSection', coshemVisible);
-        show('p11CoshemToggleWrap', applicable && !immediate && !coshemManuallyOpened && radio('p11Assessment') !== '');
+        show('p11CoshemToggleWrap', applicable && !immediate && !coshemManuallyOpened);
 
         show('p11CauseSourceWrap', radio('p11CauseStatus') === 'มีข้อมูลเบื้องต้น');
         show('p11AreaReturnDetails', radio('p11AreaReturn') === 'คืนพื้นที่แล้ว');
@@ -53,84 +53,6 @@
         show('p11CoshemDetails', cs === 'แจ้งแล้ว รอตอบรับ' || cs === 'COSHEM รับเรื่องแล้ว');
         show('p11CoshemNotYetWarn', coshemVisible && immediate && cs === 'ยังไม่ได้แจ้ง');
     }
-
-    function warn(text, focusId) {
-        if (window.Swal && typeof Swal.fire === 'function') {
-            Swal.fire({ icon: 'warning', title: 'ข้อมูลไม่ครบ', text: text });
-        } else {
-            alert(text);
-        }
-        var el = focusId ? $(focusId) : null;
-        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return false;
-    }
-
-    function isValidTime(t) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
-
-    function validateStep1() {
-        if (!isApplicable()) return true;
-        if (!radio('p11Assessment')) {
-            return warn('กรุณาเลือกผลประเมินเบื้องต้นตาม OPPE-01-P-11 (เหตุทั่วไป / เข้าเกณฑ์แจ้งทันที / ยังไม่แน่ใจ)', 'p11AssessmentSection');
-        }
-        return true;
-    }
-
-    function validateStep7() {
-        if (!isApplicable()) return true;
-        if (!radio('p11Assessment')) {
-            return warn('ยังไม่ได้เลือกผลประเมินเบื้องต้นในพาร์ท 1', 'p11AssessmentSection');
-        }
-        var cause = radio('p11CauseStatus');
-        if (!cause) return warn('กรุณาเลือกสถานะข้อมูลสาเหตุ (ยังไม่ทราบ / มีข้อมูลเบื้องต้น)', 'p11CauseSection');
-        if (cause === 'มีข้อมูลเบื้องต้น') {
-            if (!val('incidentCause')) return warn('เลือก "มีข้อมูลเบื้องต้น" แล้ว กรุณาบันทึกข้อเท็จจริงในช่องสาเหตุของเหตุการณ์', 'incidentCause');
-            if (!val('p11CauseSource')) return warn('กรุณาระบุว่าข้อมูลสาเหตุเบื้องต้นได้มาจากแหล่งใด', 'p11CauseSource');
-        }
-        if (!val('p11ActionTaken')) return warn('กรุณาบันทึกว่าได้ดำเนินการอะไรไปแล้ว', 'p11ActionTaken');
-
-        var area = radio('p11AreaReturn');
-        if (!area) return warn('กรุณาเลือกสถานะการคืนพื้นที่', 'p11ActionSection');
-        if (area === 'คืนพื้นที่แล้ว') {
-            if (!val('p11AreaConfirmer')) return warn('กรุณาระบุตำแหน่ง/หน่วยงานผู้ยืนยันความพร้อมของพื้นที่', 'p11AreaConfirmer');
-            if (!val('p11AreaReturnDate')) return warn('กรุณาระบุวันที่คืนพื้นที่', 'p11AreaReturnDate');
-            if (!isValidTime(val('p11AreaReturnTime'))) return warn('กรุณาระบุเวลาคืนพื้นที่ 4 หลัก (เช่น 1730)', 'p11AreaReturnTime');
-            if (!val('p11AreaConditions')) return warn('กรุณาระบุเงื่อนไขที่ยืนยัน (ถ้าไม่มีให้พิมพ์ "ไม่มี")', 'p11AreaConditions');
-        }
-
-        var coshemVisible = $('p11CoshemSection') && $('p11CoshemSection').style.display !== 'none';
-        if (coshemVisible) {
-            var cs = radio('p11CoshemStatus');
-            if (!cs) return warn('กรุณาเลือกสถานะการแจ้ง COSHEM ตามที่เกิดขึ้นจริง', 'p11CoshemSection');
-            if (cs === 'แจ้งแล้ว รอตอบรับ' || cs === 'COSHEM รับเรื่องแล้ว') {
-                if (!val('p11CoshemDate')) return warn('กรุณาระบุวันที่แจ้ง COSHEM', 'p11CoshemDate');
-                if (!isValidTime(val('p11CoshemTime'))) return warn('กรุณาระบุเวลาที่แจ้ง COSHEM 4 หลัก (เช่น 1710)', 'p11CoshemTime');
-                if (!val('p11CoshemChannel')) return warn('กรุณาระบุช่องทางที่แจ้ง COSHEM', 'p11CoshemChannel');
-                if (cs === 'COSHEM รับเรื่องแล้ว' && !val('p11CoshemReceiver')) {
-                    return warn('สถานะ "COSHEM รับเรื่องแล้ว" ต้องระบุหน่วยงาน/ตำแหน่งผู้รับเรื่อง', 'p11CoshemReceiver');
-                }
-            }
-        }
-        return true;
-    }
-
-    window.p11ValidateStep = function (stepId) {
-        try {
-            if (stepId === 'step-1') return validateStep1();
-            return true;
-        } catch (err) {
-            console.error('P11 validate error', err);
-            return true; // ไม่ขวางการรายงานเหตุเพราะส่วนเสริมผิดพลาด
-        }
-    };
-
-    window.p11ValidateSubmit = function () {
-        try {
-            return validateStep1() && validateStep7();
-        } catch (err) {
-            console.error('P11 validate error', err);
-            return true;
-        }
-    };
 
     window.p11CollectFields = function () {
         var applicable = isApplicable();
@@ -158,15 +80,17 @@
         out.coshemDate = coshemDetail ? val('p11CoshemDate') : '';
         out.coshemTime = coshemDetail ? val('p11CoshemTime') : '';
         out.coshemChannel = coshemDetail ? val('p11CoshemChannel') : '';
-        out.coshemReceiver = coshemDetail ? val('p11CoshemReceiver') : '';
-        out.coshemRef = coshemDetail ? val('p11CoshemRef') : '';
         return out;
     };
 
     // คืนค่า body สำหรับส่ง: data เดิมไม่ถูกแก้ไข ข้อมูลใหม่อยู่ใน p11
     window.p11BuildBody = function (formData) {
         try {
-            return { data: formData, p11: window.p11CollectFields() };
+            var fields = window.p11CollectFields();
+            if (fields.applicable && Object.keys(fields).some(function (key) {
+                return key !== 'formVersion' && key !== 'applicable' && fields[key] !== '';
+            })) return { data: formData, p11: fields };
+            return { data: formData };
         } catch (err) {
             console.error('P11 collect error', err);
             return { data: formData };
