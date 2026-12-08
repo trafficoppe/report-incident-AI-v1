@@ -244,6 +244,7 @@ run('lost receipt after commit: same request acknowledges without duplication', 
  const id=req(); env.__loseReceiptId='RESTR';
  assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},id,0).error,'write-unconfirmed');
  env.__loseReceiptId='';
+ assert.equal(env.api_getCase(C1).publicWriteback,'pending');
  assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},id,0).duplicate,true);
  assert.equal(tab('Cases').getLastRow(),2);
  assert.equal(tab('AuditLog').getLastRow(),2);
@@ -256,9 +257,17 @@ run('summary failure leaves details saved; authorized retry updates summary only
  const before=J(mainSheet.rows); env.__failBatchId='MAIN';
  const res=env.api_saveCase(C1,{caseStatus:'เปิด'},req(),0);
  assert.equal(res.ok,true); assert.equal(res.publicWriteback,'pending');
+ assert.equal(env.api_getCase(C1).publicWriteback,'pending');
+ assert.equal(env.api_getCase(C1).canSyncSummary,true);
+ env.__user='viewer1@mahidol.ac.th';
+ assert.equal(env.api_getCase(C1).canSyncSummary,false);
+ assert.equal(env.api_syncSummary(C1).error,'forbidden');
+ env.__user='editor1@mahidol.ac.th';
  assert.deepEqual(mainSheet.rows,before);
  env.__failBatchId='';
  assert.equal(env.api_syncSummary(C1).publicWriteback,'written');
+ assert.equal(env.api_getCase(C1).publicWriteback,'written');
+ assert.equal(env.__mails.length,0);
  assert.equal(tab('Cases').getLastRow(),2);
  assert.equal(tab('AuditLog').getLastRow(),2);
 });
