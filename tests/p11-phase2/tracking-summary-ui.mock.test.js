@@ -10,9 +10,11 @@ test('tracking UI preserves saved result while summary is pending then retries o
  const calls=[];
  const code='INC-20261201-100000';
  el('code').value=code;
- const api={api_getCase:()=>({ok:true,incident:{code},version:1,editable:['caseStatus'],record:{caseStatus:'เปิด'},fields:[]}),
-   api_saveCase:()=>({ok:true,version:2,publicWriteback:'pending'}),
-   api_syncSummary:()=>({ok:true,publicWriteback:'written'})};
+ let saved=false, summary='no-record';
+ const api={api_getCase:()=>({ok:true,incident:{code},version:saved?2:1,editable:['caseStatus'],
+   record:{caseStatus:saved?'อยู่ระหว่างดำเนินการ':'เปิด'},fields:[],publicWriteback:summary,canSyncSummary:saved}),
+   api_saveCase:()=>{saved=true;summary='pending';return {ok:true,version:2,publicWriteback:'pending'};},
+   api_syncSummary:()=>{summary='written';return {ok:true,publicWriteback:'written'};}};
  const google={script:{get run(){
    let cb;
    return new Proxy({}, {get(o,k,r){
@@ -27,9 +29,17 @@ test('tracking UI preserves saved result while summary is pending then retries o
  el('saveBtn').fn();
  assert.equal(el('syncBtn').hidden,false);
  assert.match(el('msg').innerHTML,/รายละเอียดบันทึกแล้ว แต่สรุปในชีตหลักยังไม่อัปเดต/);
- el('syncBtn').fn();
- assert.equal(el('syncBtn').hidden,true);
- assert.match(el('msg').innerHTML,/อัปเดตสรุปในชีตหลักแล้ว/);
+ // Reinitialize the same script to simulate a fresh tab and an ordinary load with no save callback.
+ const fresh={};
+ const next=id=>fresh[id]??={innerHTML:'',value:'',style:{},addEventListener(_,f){this.fn=f;}};
+ new Function('document','google','window',source)({getElementById:next},google,{});
+ next('code').value=code;
+ next('loadBtn').fn();
+ assert.equal(next('syncBtn').hidden,false);
+ assert.match(next('msg').innerHTML,/รายละเอียดบันทึกแล้ว แต่สรุปในชีตหลักยังไม่อัปเดต/);
+ next('syncBtn').fn();
+ assert.equal(next('syncBtn').hidden,true);
+ assert.match(next('msg').innerHTML,/อัปเดตสรุปในชีตหลักแล้ว/);
  assert.equal(calls.filter(x=>x[0]==='api_saveCase').length,1);
  assert.deepEqual(calls.filter(x=>x[0]==='api_syncSummary'),[['api_syncSummary',code]]);
 });
