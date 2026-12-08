@@ -67,6 +67,8 @@
         var coshemDetail = cs === 'แจ้งแล้ว รอตอบรับ' || cs === 'COSHEM รับเรื่องแล้ว';
 
         out.assessment = radio('p11Assessment');
+        var statsCategory = val('p11StatsCategory');
+        if (statsCategory) out.statsCategory = statsCategory;
         out.causeStatus = cause;
         out.causeSource = cause === 'มีข้อมูลเบื้องต้น' ? val('p11CauseSource') : '';
         out.actionTaken = val('p11ActionTaken');
