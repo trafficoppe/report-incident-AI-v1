@@ -10,7 +10,7 @@
  *  - หลังโค้ดเดิมบันทึกแถวและสร้างรหัสเหตุการณ์ (คอลัมน์ AG) แล้ว
  *    ให้เรียก p11_afterSave(payload, incidentCode) หนึ่งบรรทัด (ดู README)
  *  - ฟังก์ชันนี้เขียนเฉพาะคอลัมน์ใหม่ต่อท้าย (หาโดยชื่อหัวคอลัมน์)
- *    ไม่แตะ A:AH ไม่เขียนทับช่องที่มีค่าแล้ว
+ *    ไม่แตะ A:AH ไม่เขียนทับช่องที่มีค่าแตกต่าง และไม่เก็บข้อความอิสระในชีตเปิดอ่าน
  *  - ฟอร์มรุ่นเก่าที่ไม่ส่ง p11: ข้ามโดยไม่ทำอะไร
  *  - หากรหัสไม่พบหรือพบมากกว่า 1 แถว: หยุด ไม่เลือกแถวเอง และคืนค่า error
  *  - ข้อผิดพลาดของส่วนนี้ไม่ทำให้การบันทึกเดิมล้ม (ผู้เรียกครอบ try/catch)
@@ -21,7 +21,6 @@ var P11_CONFIG = {
   SPREADSHEET_ID: '1LD5AVbwLV2RplbUYNlzY529rkN41dgvvqcXzGjBFBW8',
   SHEET_NAME: 'รายงานเหตุการณ์',
   CODE_HEADER: 'รหัสเหตุการณ์',
-  MAX_LEN: 500,
   EXCLUDED_TYPES: ['บังคับล้อ', 'ปรับ รปภ.'],
 
   // หัวคอลัมน์เดิม A:AH ที่ต้องตรงทุกตัวก่อนตั้งค่าคอลัมน์ใหม่
@@ -65,134 +64,114 @@ var P11_CONFIG = {
   }
 };
 
-/** ทำความสะอาดข้อความ: ตัดอักขระควบคุม จำกัดความยาว กันสูตร */
-function p11_clean_(v) {
-  if (v === null || v === undefined) return '';
-  var s = String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
-  if (s.length > P11_CONFIG.MAX_LEN) s = s.substring(0, P11_CONFIG.MAX_LEN);
-  if (/^[=+\-@]/.test(s)) s = "'" + s; // กันการตีความเป็นสูตร
-  return s;
-}
+// ชีตเดิมอ่านได้ผ่านลิงก์: ให้เขียนเฉพาะค่าควบคุมและวันเวลา
+// รายละเอียดอิสระต้องใช้พื้นที่จำกัดสิทธิ์และเชื่อมด้วยรหัสเหตุการณ์เดิม
+function p11_buildValues_(src, type) {
+  if (!src || typeof src !== 'object' || Array.isArray(src) ||
+      src.formVersion !== 'p11-phase1-2026-12') return { ok: false, reason: 'invalid-payload' };
+  if (P11_CONFIG.EXCLUDED_TYPES.indexOf(type) !== -1) return { ok: true, skipped: 'excluded-type' };
+  if (src.applicable !== true) return { ok: false, reason: 'invalid-applicability' };
 
-function p11_isDate_(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); }
-function p11_isTime_(s) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(s); }
-
-/**
- * แปลง payload.p11 เป็นค่าตามหัวคอลัมน์ ตรวจค่าที่เลือกได้ตามรายการ
- * คืน { ok, values: {header: value}, reason }
- */
-function p11_buildValues_(p11) {
-  var A = P11_CONFIG.ALLOWED;
-  var src = {};
-  Object.keys(p11 || {}).forEach(function (k) { src[k] = p11_clean_(p11[k]); });
-
-  if (p11.applicable === false) {
-    // ประเภทที่ไม่ใช้ P-11 บันทึกเฉพาะเวอร์ชันฟอร์ม
-    var onlyVer = {};
-    onlyVer['เวอร์ชันฟอร์ม P-11'] = src.formVersion || 'unknown';
-    return { ok: true, values: onlyVer };
+  var safe = { formVersion: src.formVersion };
+  var enums = Object.keys(P11_CONFIG.ALLOWED);
+  for (var i = 0; i < enums.length; i++) {
+    var k = enums[i], v = src[k] || '';
+    if (k === 'coshemStatus' && v === '') continue;
+    if (P11_CONFIG.ALLOWED[k].indexOf(v) === -1) return { ok: false, reason: 'invalid-selection' };
+    safe[k] = v;
   }
-
-  var enumKeys = ['assessment', 'causeStatus', 'areaReturnStatus', 'coshemStatus'];
-  for (var i = 0; i < enumKeys.length; i++) {
-    var k = enumKeys[i];
-    if (src[k] && A[k].indexOf(src[k]) === -1) {
-      return { ok: false, reason: 'invalid-value:' + k };
+  if (safe.assessment !== 'เหตุทั่วไป' && !safe.coshemStatus) return { ok: false, reason: 'coshem-status-required' };
+  if (safe.areaReturnStatus === 'คืนพื้นที่แล้ว') {
+    safe._areaReturnAt = p11_datetime_(src.areaReturnDate, src.areaReturnTime);
+    if (!safe._areaReturnAt || !p11_hasText_(src.areaConfirmer) || !p11_hasText_(src.areaConditions)) {
+      return { ok: false, reason: 'area-return-details-required' };
     }
   }
-
-  // คืนพื้นที่: บันทึกผู้ยืนยัน/วันเวลา/เงื่อนไข เฉพาะเมื่อ "คืนพื้นที่แล้ว" เท่านั้น
-  if (src.areaReturnStatus !== 'คืนพื้นที่แล้ว') {
-    src.areaConfirmer = ''; src.areaReturnDate = ''; src.areaReturnTime = ''; src.areaConditions = '';
+  if (safe.coshemStatus && safe.coshemStatus !== 'ยังไม่ได้แจ้ง') {
+    safe._coshemAt = p11_datetime_(src.coshemDate, src.coshemTime);
+    if (!safe._coshemAt || !p11_hasText_(src.coshemChannel) ||
+        (safe.coshemStatus === 'COSHEM รับเรื่องแล้ว' && !p11_hasText_(src.coshemReceiver))) {
+      return { ok: false, reason: 'coshem-notification-details-required' };
+    }
   }
-  src._areaReturnAt = '';
-  if (src.areaReturnDate || src.areaReturnTime) {
-    if (!p11_isDate_(src.areaReturnDate) || !p11_isTime_(src.areaReturnTime)) return { ok: false, reason: 'invalid-area-return-datetime' };
-    src._areaReturnAt = src.areaReturnDate + ' ' + src.areaReturnTime;
-  }
-
-  // COSHEM: วันเวลา/ช่องทาง/ผู้รับ/อ้างอิง มีได้เฉพาะเมื่อแจ้งแล้ว
-  var notified = src.coshemStatus === 'แจ้งแล้ว รอตอบรับ' || src.coshemStatus === 'COSHEM รับเรื่องแล้ว';
-  if (!notified) {
-    src.coshemDate = ''; src.coshemTime = ''; src.coshemChannel = ''; src.coshemReceiver = ''; src.coshemRef = '';
-  }
-  src._coshemAt = '';
-  if (src.coshemDate || src.coshemTime) {
-    if (!p11_isDate_(src.coshemDate) || !p11_isTime_(src.coshemTime)) return { ok: false, reason: 'invalid-coshem-datetime' };
-    src._coshemAt = src.coshemDate + ' ' + src.coshemTime;
-  }
-  if (src.causeStatus !== 'มีข้อมูลเบื้องต้น') src.causeSource = '';
-
-  var values = {};
-  P11_CONFIG.NEW_HEADERS.forEach(function (h) { values[h.header] = src[h.key] || ''; });
-  return { ok: true, values: values };
+  var privateKeys = ['causeSource', 'actionTaken', 'coordinated', 'constraints', 'areaConfirmer',
+    'areaConditions', 'coshemChannel', 'coshemReceiver', 'coshemRef'];
+  return {
+    ok: true,
+    restrictedPending: privateKeys.some(function(k) { return p11_hasText_(src[k]); }),
+    values: P11_CONFIG.NEW_HEADERS.map(function(h) { return safe[h.key] || ''; })
+  };
 }
 
-/**
- * เรียกหลังโค้ดเดิมบันทึกแถวและได้รหัสเหตุการณ์แล้ว
- * @param {Object} payload  ออบเจกต์ที่ parse จาก e.postData.contents ทั้งก้อน
- * @param {string} incidentCode  รหัสเหตุการณ์ที่โค้ดเดิมเขียนลงคอลัมน์ AG
- * @return {{ok:boolean, skipped?:string, reason?:string, row?:number}}
- */
+function p11_hasText_(v) {
+  return typeof v === 'string' && v.trim().length > 0;
+}
+
+function p11_datetime_(d, t) {
+  if (typeof d !== 'string' || typeof t !== 'string' ||
+      !/^20\d\d-\d\d-\d\d$/.test(d) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return '';
+  var date = new Date(d + 'T00:00:00Z');
+  return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === d ? d + ' ' + t : '';
+}
+
 function p11_afterSave(payload, incidentCode) {
-  if (!payload || !payload.p11 || typeof payload.p11 !== 'object') {
-    return { ok: true, skipped: 'no-p11' }; // ฟอร์มรุ่นเก่า
+  if (!payload || !Object.prototype.hasOwnProperty.call(payload, 'p11')) {
+    return { ok: true, status: 'skipped', skipped: 'no-p11' };
   }
   var code = String(incidentCode || '').trim();
-  if (!code) return p11_fail_('missing-code', code);
+  if (!/^INC-\d{8}-\d{6}$/.test(code)) return p11_fail_('invalid-code');
+  var type = payload.data && payload.data.incidentType;
+  var built = p11_buildValues_(payload.p11, type);
+  if (!built.ok) return p11_fail_(built.reason);
+  if (built.skipped) return { ok: true, status: 'skipped', skipped: built.skipped };
 
-  var p11 = payload.p11;
-  var type = payload.data && payload.data.incidentType ? String(payload.data.incidentType) : '';
-  if (P11_CONFIG.EXCLUDED_TYPES.indexOf(type) !== -1 && p11.applicable !== false) {
-    p11 = { formVersion: p11.formVersion, applicable: false }; // ยึดประเภทเหตุจากข้อมูลเดิม
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return p11_fail_('busy');
+  try {
+    var sheet = p11_sheet_();
+    if (!sheet) return p11_fail_('sheet-not-found');
+    var orig = P11_CONFIG.EXPECTED_ORIGINAL_HEADERS;
+    var expected = orig.concat(P11_CONFIG.NEW_HEADERS.map(function(h) { return h.header; }));
+    if (sheet.getLastColumn() < expected.length) return p11_fail_('headers-missing');
+    var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    if (!expected.every(function(h, i) { return String(headers[i]).trim() === h; }) ||
+        headers.slice(expected.length).some(function(h) { return expected.indexOf(String(h).trim()) >= 0; })) {
+      return p11_fail_('headers-changed-or-duplicate');
+    }
+
+    var last = sheet.getLastRow();
+    if (last < 2) return p11_fail_('code-not-found');
+    var idCol = orig.indexOf(P11_CONFIG.CODE_HEADER) + 1;
+    var hits = sheet.getRange(2, idCol, last - 1, 1).createTextFinder(code)
+      .matchEntireCell(true).matchCase(true).findAll();
+    if (hits.length !== 1) return p11_fail_(hits.length ? 'code-duplicate' : 'code-not-found');
+    var row = hits[0].getRow();
+    var range = sheet.getRange(row, orig.length + 1, 1, built.values.length);
+    var actual = range.getValues()[0];
+    var receipt = { ok: true, status: built.restrictedPending ? 'restricted-details-pending' : 'saved' };
+    if (range.getFormulas()[0].some(function(f) { return !!f; })) return p11_fail_('target-has-formula');
+    if (p11_sameRow_(actual, built.values)) {
+      receipt.replayed = true;
+      return receipt;
+    }
+    if (actual.some(function(v) { return v !== ''; })) return p11_fail_('target-conflict');
+    if (sheet.getRange(row, idCol).getValue() !== code) return p11_fail_('row-changed');
+    range.setNumberFormat('@');
+    range.setValues([built.values]);
+    SpreadsheetApp.flush();
+    if (!p11_sameRow_(range.getValues()[0], built.values) || sheet.getRange(row, idCol).getValue() !== code) {
+      return p11_fail_('readback-unconfirmed');
+    }
+    return receipt;
+  } catch (error) {
+    return p11_fail_('write-unconfirmed');
+  } finally {
+    lock.releaseLock();
   }
-  var built = p11_buildValues_(p11);
-  if (!built.ok) return p11_fail_(built.reason, code);
+}
 
-  var sheet = p11_sheet_();
-  if (!sheet) return p11_fail_('sheet-not-found', code);
-
-  var lastCol = sheet.getLastColumn();
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (h) { return String(h).trim(); });
-
-  var codeCols = [];
-  headers.forEach(function (h, i) { if (h === P11_CONFIG.CODE_HEADER) codeCols.push(i + 1); });
-  if (codeCols.length !== 1) return p11_fail_('code-header-not-unique', code);
-
-  var targetCols = {};
-  var headerNames = Object.keys(built.values);
-  for (var i = 0; i < headerNames.length; i++) {
-    var hn = headerNames[i];
-    var idx = [];
-    headers.forEach(function (h, j) { if (h === hn) idx.push(j + 1); });
-    if (idx.length !== 1) return p11_fail_('header-missing-or-duplicate:' + hn, code);
-    targetCols[hn] = idx[0];
-  }
-
-  var lastRow = sheet.getLastRow();
-  if (lastRow < 2) return p11_fail_('code-not-found', code);
-  var codes = sheet.getRange(2, codeCols[0], lastRow - 1, 1).getValues();
-  var rows = [];
-  for (var r = 0; r < codes.length; r++) {
-    if (String(codes[r][0]).trim() === code) rows.push(r + 2);
-  }
-  if (rows.length === 0) return p11_fail_('code-not-found', code);
-  if (rows.length > 1) return p11_fail_('code-duplicate', code);
-  var row = rows[0];
-
-  // ห้ามเขียนทับ: ทุกช่องเป้าหมายต้องว่าง
-  for (var k = 0; k < headerNames.length; k++) {
-    var cell = sheet.getRange(row, targetCols[headerNames[k]]);
-    if (String(cell.getValue()).trim() !== '') return p11_fail_('target-not-empty:' + headerNames[k], code);
-  }
-  for (var m = 0; m < headerNames.length; m++) {
-    var v = built.values[headerNames[m]];
-    if (v === '') continue;
-    var c = sheet.getRange(row, targetCols[headerNames[m]]);
-    c.setNumberFormat('@'); // เก็บเป็นข้อความ ไม่ให้ชีตแปลงวันเวลาเอง
-    c.setValue(v);
-  }
-  return { ok: true, row: row };
+function p11_sameRow_(a, b) {
+  return a.length === b.length && a.every(function(v, i) { return v === b[i]; });
 }
 
 function p11_sheet_() {
@@ -200,9 +179,9 @@ function p11_sheet_() {
   return ss.getSheetByName(P11_CONFIG.SHEET_NAME);
 }
 
-function p11_fail_(reason, code) {
-  console.warn('P11 not saved: ' + reason + ' code=' + code);
-  return { ok: false, reason: reason };
+function p11_fail_(reason) {
+  console.warn('P11 not confirmed: ' + reason);
+  return { ok: false, status: 'unconfirmed', reason: reason };
 }
 
 /**
