@@ -486,6 +486,9 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
         return;
     }
     const submitBtn = document.getElementById('submitBtn');
+    if (submitBtn.disabled) return;
+    let sent = false;
+    let keepDisabled = false;
     submitBtn.innerHTML = "กำลังส่งข้อมูล";
     submitBtn.disabled = true;
 
@@ -598,17 +601,27 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
             imageName: imageName            
         };
 
+        const payload = typeof window.p11BuildBody === 'function' ? window.p11BuildBody(formData) : { data: formData };
+        const body = JSON.stringify(payload);
+        sent = true;
         const response = await fetch(CONFIG.API_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            // OPPE-01-P-11: ข้อมูลใหม่ส่งแยกเป็น p11 คู่กับ data เดิม (data ไม่เปลี่ยน)
-            body: JSON.stringify(typeof window.p11BuildBody === 'function' ? window.p11BuildBody(formData) : { data: formData })
+            body
         });
-
+        if (!response.ok) throw new Error('receipt-http');
         const resData = await response.json();
-        
-        if (resData.status === 'error') {
-            throw new Error(resData.message); 
+        if (!resData || resData.status !== 'success') throw new Error('unconfirmed-receipt');
+
+        keepDisabled = true;
+        const supplementConfirmed = !!(resData.p11 && resData.p11.status === 'saved');
+        if (payload.p11 && payload.p11.applicable !== false && !supplementConfirmed) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'บันทึกรายงานหลักแล้ว',
+                text: 'ยังไม่ยืนยันการบันทึกข้อมูลเสริม P‑11 กรุณาให้เจ้าหน้าที่ตรวจสอบจากรหัสเหตุการณ์ก่อนดำเนินการต่อ ไม่ต้องส่งรายงานหลักซ้ำ'
+            });
+            return;
         }
 
         Swal.fire({
@@ -617,20 +630,26 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
             text: 'ระบบบันทึกข้อมูลลง Sheet เรียบร้อย',
             timer: 2000,
             showConfirmButton: false
-        }).then(() => {
-            window.location.reload(); 
-        });
+        }).then(() => window.location.reload());
 
-    } catch (error) { 
-        console.error("เกิดข้อผิดพลาดในการส่งข้อมูล: ", error);
-        Swal.fire({ 
-            icon: 'error', 
-            title: 'ระบบขัดข้อง', 
-            text: 'ไม่สามารถบันทึกข้อมูลได้ กรุณาลองใหม่อีกครั้งครับ\n' + error.message 
-        });
+    } catch (error) {
+        if (sent) {
+            keepDisabled = true;
+            Swal.fire({
+                icon: 'warning',
+                title: 'ยังยืนยันผลการบันทึกไม่ได้',
+                text: 'อาจมีรายการในชีทแล้ว กรุณาให้เจ้าหน้าที่ตรวจสอบก่อนเปิดฟอร์มใหม่หรือส่งซ้ำ'
+            });
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'ยังไม่ได้ส่งรายงาน',
+                text: 'เตรียมข้อมูลไม่สำเร็จ กรุณาตรวจสอบไฟล์แนบและลองใหม่'
+            });
+        }
     } finally {
-        submitBtn.innerText = "ส่งรายงานข้อมูล";
-        submitBtn.disabled = false;
+        submitBtn.innerText = keepDisabled ? "ไม่ต้องส่งซ้ำ" : "ส่งรายงานข้อมูล";
+        submitBtn.disabled = keepDisabled;
     }
 });
 
