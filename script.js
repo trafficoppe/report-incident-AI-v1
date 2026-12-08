@@ -342,10 +342,6 @@ window.navigateStep = function(currentStepId, direction) {
             }
         }
 
-        // OPPE-01-P-11: ตรวจช่องที่เพิ่ม (ทำงานเฉพาะเมื่อโหลด p11.js)
-        if (typeof window.p11ValidateStep === 'function' && !window.p11ValidateStep(currentStepId)) {
-            return;
-        }
     }
 
     // 2. คำนวณเส้นทาง
@@ -481,10 +477,6 @@ function getBase64(file) {
 // ================= ส่งผลลัพธ์ =================
 document.getElementById('incidentForm').addEventListener('submit', async function(e) {
     e.preventDefault();
-    // OPPE-01-P-11: ตรวจช่องที่เพิ่มก่อนส่ง (ทำงานเฉพาะเมื่อโหลด p11.js)
-    if (typeof window.p11ValidateSubmit === 'function' && !window.p11ValidateSubmit()) {
-        return;
-    }
     const submitBtn = document.getElementById('submitBtn');
     if (submitBtn.disabled) return;
     let sent = false;
@@ -619,7 +611,7 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
             Swal.fire({
                 icon: 'warning',
                 title: 'บันทึกรายงานหลักแล้ว',
-                text: 'ยังไม่ยืนยันการบันทึกข้อมูลเสริม P‑11 กรุณาให้เจ้าหน้าที่ตรวจสอบจากรหัสเหตุการณ์ก่อนดำเนินการต่อ ไม่ต้องส่งรายงานหลักซ้ำ'
+                text: 'ยังไม่ยืนยันการบันทึกข้อมูลเสริม P‑11 กรุณาให้เจ้าหน้าที่ตรวจสอบจากรหัสเหตุการณ์ก่อนดำเนินการต่อ ไม่ต้องส่งรายงานหลักซ้ำ' + (resData.incidentId ? ' (รหัส ' + resData.incidentId + ')' : '')
             });
             return;
         }
