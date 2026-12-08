@@ -58,7 +58,7 @@
 4. Project Settings → Script Properties ใส่ `MAIN_SPREADSHEET_ID` (ชีตต้นทางสมมติ), `RESTRICTED_SPREADSHEET_ID` (อีกไฟล์หนึ่ง), `ALLOWED_DOMAIN=mahidol.ac.th`, `NOTIFY_ENABLED=false`, `PUBLISH_SUMMARY=false`
 5. Run `p11t_setupRestricted_` จาก Apps Script editor (ไม่เปิดให้เรียกจากหน้าเว็บ) แล้วใส่รายชื่อในแท็บ ACL (email, role, active=TRUE)
 6. Deploy → New deployment → Web app: Execute as **Me**, Who has access **Anyone within Mahidol University** แล้วนำ URL ใส่ `TRACKING_URL`
-7. ทดสอบบัญชีมีสิทธิ์กับไม่มีสิทธิ์ ตรวจบันทึก, การขาดการตอบกลับ, รายงานเก่า, และ PDF แบบอ่านจากไฟล์สมมติ ก่อนพิจารณาขึ้นระบบจริง คงอีเมลปิดไว้
+7. ทดสอบด้วยบัญชีเจ้าของ บัญชีมหิดลที่ไม่ใช่เจ้าของแต่ได้รับสิทธิ์ และบัญชีมหิดลที่ไม่มีรายชื่อ โดยใช้ข้อมูลสมมติ ตรวจว่าการอนุญาตทำงานจริงเมื่อรันในนามเจ้าของ รวมถึงกรณีบันทึกรายละเอียดแล้วส่งสรุปไม่สำเร็จ: ปิดหน้า เปิดรหัสเดิม และลองส่งเฉพาะสรุปโดยไม่เพิ่มประวัติหรือส่งอีเมล ทดสอบการขาดการตอบกลับ รายงานเก่า และ PDF แบบอ่านจากไฟล์สมมติ ก่อนพิจารณาขึ้นระบบจริง คงอีเมลปิดไว้
 
 ## ย้อนกลับ
 
