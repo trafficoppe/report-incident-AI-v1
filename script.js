@@ -606,12 +606,19 @@ document.getElementById('incidentForm').addEventListener('submit', async functio
         if (!resData || resData.status !== 'success') throw new Error('unconfirmed-receipt');
 
         keepDisabled = true;
-        const supplementConfirmed = !!(resData.p11 && resData.p11.status === 'saved');
-        if (payload.p11 && payload.p11.applicable !== false && !supplementConfirmed) {
+        const supplementPayload = payload.p11;
+        const hasBaseSupplement = supplementPayload && Object.keys(supplementPayload).some(key =>
+            key !== 'formVersion' && key !== 'applicable' && key !== 'statsCategory' && supplementPayload[key] !== ''
+        );
+        const missingBaseSupplement = hasBaseSupplement && resData.p11?.status !== 'saved';
+        const missingStats = !!supplementPayload?.statsCategory && resData.p11?.statsStatus !== 'saved';
+        if (supplementPayload?.applicable !== false && (missingBaseSupplement || missingStats)) {
             Swal.fire({
                 icon: 'warning',
                 title: 'บันทึกรายงานหลักแล้ว',
-                text: 'ยังไม่ยืนยันการบันทึกข้อมูลเสริม P‑11 กรุณาให้เจ้าหน้าที่ตรวจสอบจากรหัสเหตุการณ์ก่อนดำเนินการต่อ ไม่ต้องส่งรายงานหลักซ้ำ' + (resData.incidentId ? ' (รหัส ' + resData.incidentId + ')' : '')
+                text: 'ยังไม่ยืนยันการบันทึก' + (missingBaseSupplement && missingStats ? 'ข้อมูลเสริม P‑11 และหมวดสถิติ F‑11‑01' : missingStats ? 'หมวดสถิติ F‑11‑01' : 'ข้อมูลเสริม P‑11')
+                    + ' กรุณาให้เจ้าหน้าที่ตรวจสอบจากรหัสเหตุการณ์ก่อนดำเนินการต่อ ไม่ต้องส่งรายงานหลักซ้ำ'
+                    + (resData.incidentId ? ' (รหัส ' + resData.incidentId + ')' : '')
             });
             return;
         }
