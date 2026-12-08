@@ -408,14 +408,7 @@
                     </div>
                     <div id="p11CauseSourceWrap" style="display:none;">
                         <label for="p11CauseSource">ข้อมูลเบื้องต้นได้มาจาก (ระบุแหล่ง ไม่ต้องใส่ชื่อบุคคล):</label>
-                        <input type="text" id="p11CauseSource" list="p11CauseSourceList" maxlength="200" placeholder="เช่น ผู้แจ้ง, ผู้ประสบเหตุ, ผู้เห็นเหตุการณ์, เจ้าหน้าที่ที่ตรวจพบ, กล้องวงจรปิด">
-                        <datalist id="p11CauseSourceList">
-                            <option value="ผู้แจ้ง"></option>
-                            <option value="ผู้ประสบเหตุ"></option>
-                            <option value="ผู้เห็นเหตุการณ์"></option>
-                            <option value="เจ้าหน้าที่ที่ตรวจพบ"></option>
-                            <option value="กล้องวงจรปิด"></option>
-                        </datalist>
+                        <select id="p11CauseSource"><option value="">ไม่ระบุ</option><option>ผู้แจ้ง</option><option>ผู้ประสบเหตุ</option><option>ผู้เห็นเหตุการณ์</option><option>เจ้าหน้าที่ที่ตรวจพบ</option><option>กล้องวงจรปิด</option><option>หลายแหล่ง</option></select>
                         <p class="p11-hint">ช่อง "สาเหตุของเหตุการณ์" ด้านบนให้บันทึกเฉพาะข้อเท็จจริงที่ได้รับ ไม่สรุปสาเหตุหรือความรับผิดก่อนการสอบสวน</p>
                     </div>
                 </div>
@@ -431,13 +424,13 @@
                 <!-- ===== OPPE-01-P-11: การดำเนินการ การคืนพื้นที่ และบันทึกการแจ้ง COSHEM ===== -->
                 <div id="p11ActionSection" class="p11-box" style="display:none;">
                     <div class="p11-subtitle">บันทึกการดำเนินการเบื้องต้น (OPPE-01-P-11)</div>
-                    <p class="p11-hint">ข้อมูลส่วนนี้จะแสดงในรายงานประจำวัน ห้ามใส่ชื่อบุคคล เบอร์โทร หรืออาการ/ข้อมูลสุขภาพ</p>
+                    <p class="p11-hint">เลือกเฉพาะสิ่งที่ดำเนินการจริง ช่องเหล่านี้ไม่บังคับและบันทึกเป็นข้อมูลประกอบในชีทเดิม</p>
                     <label for="p11ActionTaken">ทำอะไรไปแล้ว:</label>
-                    <input type="text" id="p11ActionTaken" maxlength="300" placeholder="เช่น ปฐมพยาบาลเบื้องต้น กั้นพื้นที่ เรียกรถพยาบาล">
+                    <select id="p11ActionTaken"><option value="">ไม่ระบุ</option><option>ปฐมพยาบาลเบื้องต้น</option><option>กั้นพื้นที่</option><option>จัดการจราจร</option><option>ประสานรถพยาบาล</option><option>ช่วยเหลือและกั้นพื้นที่</option><option>ดำเนินการหลายอย่าง</option><option>ไม่ได้ดำเนินการ</option></select>
                     <label for="p11Coordinated">ประสานหน่วยงานใด:</label>
-                    <input type="text" id="p11Coordinated" maxlength="300" placeholder="เช่น ศูนย์ศาลายา, งานอาคาร, ไม่ได้ประสาน">
+                    <select id="p11Coordinated"><option value="">ไม่ระบุ</option><option>ไม่ได้ประสาน</option><option>ศูนย์ศาลายา</option><option>หน่วยงานเจ้าของพื้นที่</option><option>งานอาคารหรือช่าง</option><option>หน่วยแพทย์ฉุกเฉิน</option><option>COSHEM</option><option>หลายหน่วยงาน</option></select>
                     <label for="p11Constraints">ข้อจำกัด/อันตรายที่ยังเหลือ:</label>
-                    <input type="text" id="p11Constraints" maxlength="300" placeholder="เช่น ยังมีน้ำมันบนผิวถนน, ไม่มี">
+                    <select id="p11Constraints"><option value="">ไม่ระบุ</option><option>ไม่มีข้อจำกัดที่ทราบ</option><option>ยังมีอันตรายคงเหลือ</option><option>รอหน่วยงานตรวจสอบ</option></select>
 
                     <label>การคืนพื้นที่:</label>
                     <div class="radio-group p11-radio-group">
@@ -450,13 +443,13 @@
                     </div>
                     <div id="p11AreaReturnDetails" style="display:none;">
                         <label for="p11AreaConfirmer">ผู้ยืนยันความพร้อมของพื้นที่ (ตำแหน่ง/หน่วยงาน):</label>
-                        <input type="text" id="p11AreaConfirmer" maxlength="150" placeholder="เช่น หัวหน้างานอาคาร, เจ้าหน้าที่ไฟฟ้า">
+                        <select id="p11AreaConfirmer"><option value="">ไม่ระบุ</option><option>เจ้าของพื้นที่</option><option>หัวหน้างาน</option><option>เจ้าหน้าที่เทคนิค</option><option>หน่วยงานผู้รับผิดชอบ</option></select>
                         <div class="geo-row">
                             <div><label for="p11AreaReturnDate">วันที่คืนพื้นที่:</label><input type="date" id="p11AreaReturnDate"></div>
                             <div><label for="p11AreaReturnTime">เวลาคืนพื้นที่:</label><input type="text" id="p11AreaReturnTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5"></div>
                         </div>
-                        <label for="p11AreaConditions">เงื่อนไขที่ยืนยัน (ถ้าไม่มี ให้พิมพ์ "ไม่มี"):</label>
-                        <input type="text" id="p11AreaConditions" maxlength="300">
+                        <label for="p11AreaConditions">เงื่อนไขที่ยืนยัน:</label>
+                        <select id="p11AreaConditions"><option value="">ไม่ระบุ</option><option>ไม่มีเงื่อนไขเพิ่มเติม</option><option>เปิดใช้บางส่วน</option><option>เปิดใช้โดยมีมาตรการควบคุม</option><option>เฝ้าระวังต่อ</option></select>
                     </div>
 
                     <div id="p11CoshemToggleWrap" style="display:none;">
@@ -483,17 +476,7 @@
                                 <div><label for="p11CoshemTime">เวลาที่แจ้ง:</label><input type="text" id="p11CoshemTime" class="time-auto-format" placeholder="00:00" inputmode="numeric" maxlength="5"></div>
                             </div>
                             <label for="p11CoshemChannel">ช่องทางที่แจ้ง:</label>
-                            <input type="text" id="p11CoshemChannel" list="p11CoshemChannelList" maxlength="100" placeholder="ช่องทางที่ COSHEM กำหนด">
-                            <datalist id="p11CoshemChannelList">
-                                <option value="โทรศัพท์"></option>
-                                <option value="อีเมล"></option>
-                                <option value="LINE"></option>
-                                <option value="แจ้งด้วยตนเอง"></option>
-                            </datalist>
-                            <label for="p11CoshemReceiver">หน่วยงาน/ตำแหน่งผู้รับเรื่อง (ไม่ต้องใส่ชื่อบุคคล):</label>
-                            <input type="text" id="p11CoshemReceiver" maxlength="150" placeholder="เช่น COSHEM, นักอาชีวอนามัย COSHEM">
-                            <label for="p11CoshemRef">เลขอ้างอิงหรือหลักฐานการตอบรับ (ถ้ามี):</label>
-                            <input type="text" id="p11CoshemRef" maxlength="150" placeholder="เช่น เลขเรื่อง, อีเมลตอบรับวันที่ ...">
+                            <select id="p11CoshemChannel"><option value="">ไม่ระบุ</option><option>โทรศัพท์</option><option>อีเมล</option><option>LINE</option><option>แจ้งด้วยตนเอง</option><option>ช่องทางอื่นที่กำหนด</option></select>
                         </div>
                         <div id="p11CoshemNotYetWarn" class="p11-alert" style="display:none;">
                             ยังไม่ได้แจ้ง COSHEM: เหตุที่เข้าเกณฑ์หรือยังไม่แน่ใจต้องแจ้งทันที ส่งรายงานนี้ได้ แต่สถานะจะถูกบันทึกว่า "ยังไม่ได้แจ้ง"
@@ -530,7 +513,7 @@
     <script src="voice_assistant.js"></script> 
     <script src="report_guide.js"></script>
     <script src="script.js"></script>
-    <script src="p11.js"></script>
+    <script src="p11.js?v=optional-1"></script>
     
 </body>
 </html>
