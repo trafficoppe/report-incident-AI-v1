@@ -37,7 +37,7 @@ function setup({ user = 'editor1@mahidol.ac.th', sharing = 'PRIVATE', notify = '
   env.__sharing = sharing;
   load(env, CODE_GS);
   const setupEnvUser = env.__user; env.__user = 'admin1@mahidol.ac.th';
-  env.__sharing = 'PRIVATE'; env.p11t_setupRestricted(); env.__sharing = sharing;
+  env.__sharing = 'PRIVATE'; env.p11t_setupRestricted_(); env.__sharing = sharing;
   env.__user = setupEnvUser;
   const tab = n => restricted.getSheetByName(n);
   return { env, main, restricted, tab, mainSheet: main.getSheetByName('รายงานเหตุการณ์') };
@@ -225,11 +225,11 @@ run('viewer และผู้รับผิดชอบส่งแจ้ง�
 run('ตั้งค่าคอลัมน์สถานะสรุปในชีตหลัก: ต่อท้าย ไม่แตะคอลัมน์เดิม รันซ้ำไม่เปลี่ยน', () => {
   const { env, mainSheet } = setup({ publicHeaders: false });
   const before = J(mainSheet.rows);
-  const r = J(env.p11t_setupPublicHeaders());
+  const r = J(env.p11t_setupPublicHeaders_());
   assert.equal(r.ok, true); assert.equal(r.startCol, 35);
   assert.deepEqual(J(mainSheet.rows[0].slice(0, 34)), before[0]);
   assert.deepEqual(J(mainSheet.rows[0].slice(34)), ['สถานะติดตาม P-11', 'อัปเดตติดตามล่าสุด']);
-  assert.equal(J(env.p11t_setupPublicHeaders()).already, true);
+  assert.equal(J(env.p11t_setupPublicHeaders_()).already, true);
 });
 
 run('atomic batch rejected: leaves Cases and AuditLog unchanged', () => {
