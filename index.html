@@ -92,6 +92,15 @@
                         <input type="radio" id="p11a_unsure" name="p11Assessment" value="ยังไม่แน่ใจ">
                         <label for="p11a_unsure" class="btn-choice">ยังไม่แน่ใจ</label>
                     </div>
+                    <label for="p11StatsCategory">หมวดสถิติเสริม F‑11‑01 (ไม่บังคับ)</label>
+                    <select id="p11StatsCategory" aria-describedby="p11StatsHint">
+                        <option value="">ไม่ระบุ</option>
+                        <option value="อุบัติการณ์ทั่วไป">อุบัติการณ์ทั่วไป</option>
+                        <option value="เหตุการณ์เกือบเกิดอุบัติเหตุ (Near Miss)">เหตุการณ์เกือบเกิดอุบัติเหตุ (Near Miss)</option>
+                        <option value="อุบัติการณ์ด้านสิ่งแวดล้อม">อุบัติการณ์ด้านสิ่งแวดล้อม</option>
+                        <option value="เหตุทรัพย์สินเสียหาย">เหตุทรัพย์สินเสียหาย</option>
+                    </select>
+                    <p id="p11StatsHint" class="p11-hint">เลือกหมวดหลักตามข้อเท็จจริง ใช้เพื่อสรุปสถิติเสริม ไม่เปลี่ยนประเภทเหตุการณ์หรือเกณฑ์แจ้ง COSHEM</p>
                     <details class="p11-criteria">
                         <summary>ดูเกณฑ์ข้อ 3.10 (แจ้ง COSHEM ทันที)</summary>
                         <ul>
@@ -512,8 +521,8 @@
     <script src="ai_privacy.js"></script> 
     <script src="voice_assistant.js"></script> 
     <script src="report_guide.js"></script>
-    <script src="script.js?v=deda1aa8838a"></script>
-    <script src="p11.js?v=b139f3c96361"></script>
+    <script src="script.js?v=f1101-stats-1"></script>
+    <script src="p11.js?v=f1101-stats-1"></script>
     
 </body>
 </html>
