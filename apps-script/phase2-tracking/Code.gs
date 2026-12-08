@@ -82,7 +82,8 @@ function p11t_props_() {
   return {
     mainId: get('MAIN_SPREADSHEET_ID'), restrictedId: get('RESTRICTED_SPREADSHEET_ID'),
     trackingUrl: get('TRACKING_URL'), domain: (get('ALLOWED_DOMAIN') || 'mahidol.ac.th').toLowerCase(),
-    notifyEnabled: get('NOTIFY_ENABLED') === 'true'
+    notifyEnabled: get('NOTIFY_ENABLED') === 'true',
+    publishSummary: get('PUBLISH_SUMMARY') === 'true'
   };
 }
 
@@ -97,6 +98,7 @@ function p11t_err_(code, message) { var e = new Error(message); e.p11Code = code
 
 function p11t_restricted_() {
   var cfg = p11t_props_();
+  if (cfg.restrictedId && cfg.restrictedId === cfg.mainId) throw p11t_err_('invalid-config', 'ต้องใช้ไฟล์จำกัดสิทธิ์แยกจากชีตหลัก');
   if (!cfg.restrictedId) throw p11t_err_('not-configured', 'ยังไม่ได้ตั้งค่าสเปรดชีตจำกัดสิทธิ์');
   // ต้องไม่แชร์ด้วยลิงก์หรือทั้งโดเมน
   var access = String(DriveApp.getFileById(cfg.restrictedId).getSharingAccess());
@@ -245,7 +247,7 @@ function p11t_wrap_(fn) {
   catch (err) {
     if (err && err.p11Code) return { ok: false, error: err.p11Code, message: err.message };
     console.error(err && err.stack ? err.stack : err);
-    return { ok: false, error: 'server-error', message: 'ระบบขัดข้อง ข้อมูลยังไม่ถูกบันทึก' };
+    return { ok: false, error: 'server-error', message: 'ระบบขัดข้อง ยังยืนยันผลไม่ได้ กรุณาโหลดงานเดิมเพื่อตรวจสอบ' };
   }
 }
 
@@ -288,26 +290,35 @@ function api_saveCase(code, updates, requestId, baseVersion) {
     requestId = String(requestId || '').trim();
     if (!/^INC-\d{8}-\d{6}$/.test(code)) throw p11t_err_('invalid-code', 'รูปแบบรหัสเหตุการณ์ไม่ถูกต้อง');
     if (!/^[A-Za-z0-9-]{8,64}$/.test(requestId)) throw p11t_err_('invalid-request', 'requestId ไม่ถูกต้อง');
-    if (!updates || typeof updates !== 'object') throw p11t_err_('invalid-request', 'ไม่มีข้อมูลที่จะบันทึก');
+    if (!updates || typeof updates !== 'object' || Array.isArray(updates)) throw p11t_err_('invalid-request', 'ไม่มีข้อมูลที่จะบันทึก');
 
     var lock = LockService.getScriptLock();
     if (!lock.tryLock(20000)) throw p11t_err_('busy', 'มีผู้บันทึกพร้อมกัน กรุณาลองใหม่');
     try {
       var rss = p11t_restricted_();
-      var audit = p11t_tab_(rss, P11T.TABS.AUDIT);
-      var at = p11t_rows_(audit);
-      var iReq = at.header.indexOf('requestId');
-      if (at.rows.some(function (r) { return String(r[iReq]) === requestId; })) {
-        var again = p11t_findCase_(rss, code);
-        return { ok: true, duplicate: true, version: again.record ? again.record.version : 0, message: 'คำขอนี้บันทึกไปแล้ว ไม่บันทึกซ้ำ' };
-      }
-
       var aclRole = p11t_aclRole_(rss, user);
       var found = p11t_findCase_(rss, code);
       var role = p11t_effectiveRole_(aclRole, user, found.record);
       if (!role || role === 'viewer') throw p11t_err_('forbidden', 'บัญชีนี้ไม่มีสิทธิ์แก้ไข');
 
       var main = p11t_mainRow_(code); // ตรวจว่ารหัสมีอยู่จริงและไม่ซ้ำ ก่อนเขียนอะไร
+
+      var audit = p11t_tab_(rss, P11T.TABS.AUDIT);
+      var at = p11t_rows_(audit);
+      if (JSON.stringify(at.header) !== JSON.stringify(P11T.AUDIT_HEADERS)) {
+        throw p11t_err_('audit-header', 'หัวตารางประวัติไม่ตรง กรุณาแจ้งผู้ดูแล');
+      }
+      var receipts = at.rows.filter(function(r) { return r[6] === requestId; });
+      if (receipts.length) {
+        if (!found.record || receipts.some(function(r) {
+          return r[1] !== user || r[2] !== code ||
+            !Object.prototype.hasOwnProperty.call(updates, r[3]) ||
+            String(p11t_clean_(updates[r[3]])) !== String(r[5]);
+        })) throw p11t_err_('request-conflict', 'รหัสคำขอนี้ไม่ตรงกับรายการเดิม');
+        return { ok: true, duplicate: true, version: found.record.version,
+          publicWriteback: p11t_tryPublish_(main, found.record.caseStatus, String(found.record.updatedAt).slice(0, 10)),
+          message: 'คำขอนี้บันทึกไปแล้ว ไม่บันทึกซ้ำ' };
+      }
 
       var current = found.record || { version: 0, assignmentVersion: 0 };
       if (Number(baseVersion) !== Number(current.version || 0)) {
@@ -341,13 +352,21 @@ function api_saveCase(code, updates, requestId, baseVersion) {
       var values = [p11t_caseCols_().map(function (c) { return next[c] == null ? '' : next[c]; })];
       var cs = found.sheet;
       var rowNo = found.rowNumber || (cs.getLastRow() + 1);
-      cs.getRange(rowNo, 1, 1, values[0].length).setNumberFormat('@');
-      cs.getRange(rowNo, 1, 1, values[0].length).setValues(values);
-
       var auditRows = changes.map(function (c) { return [now, user, code, c.field, c.oldValue, c.newValue, requestId]; });
-      audit.getRange(audit.getLastRow() + 1, 1, auditRows.length, auditRows[0].length).setValues(auditRows);
+      var caseRequest = found.rowNumber
+        ? { updateCells: { start: { sheetId: cs.getSheetId(), rowIndex: rowNo - 1, columnIndex: 0 },
+            rows: p11t_batchRows_(values), fields: 'userEnteredValue' } }
+        : { appendCells: { sheetId: cs.getSheetId(), rows: p11t_batchRows_(values), fields: 'userEnteredValue' } };
+      try {
+        Sheets.Spreadsheets.batchUpdate({ requests: [
+          caseRequest,
+          { appendCells: { sheetId: audit.getSheetId(), rows: p11t_batchRows_(auditRows), fields: 'userEnteredValue' } }
+        ] }, rss.getId());
+      } catch (_) {
+        throw p11t_err_('write-unconfirmed', 'ยังยืนยันผลการบันทึกไม่ได้ กรุณาโหลดงานเดิมเพื่อตรวจสอบก่อนส่งซ้ำ');
+      }
 
-      var publicResult = p11t_writePublic_(main, next.caseStatus, now.slice(0, 10));
+      var publicResult = p11t_tryPublish_(main, next.caseStatus, now.slice(0, 10));
       return { ok: true, version: next.version, changed: changes.length, publicWriteback: publicResult,
         assignmentChanged: next.assignmentVersion !== (Number(current.assignmentVersion) || 0) };
     } finally {
@@ -356,15 +375,53 @@ function api_saveCase(code, updates, requestId, baseVersion) {
   });
 }
 
-/** เขียนกลับชีตหลักเฉพาะสถานะสรุปที่เปิดเผยได้ (ถ้าตั้งหัวคอลัมน์ไว้แล้ว) */
+function p11t_batchRows_(rows) {
+  return rows.map(function(r) { return { values: r.map(function(v) {
+    return { userEnteredValue: typeof v === 'number' ? { numberValue: v } : { stringValue: String(v) } };
+  }) }; });
+}
+
+function p11t_tryPublish_(main, status, dateStr) {
+  if (!p11t_props_().publishSummary) return 'disabled';
+  try { return p11t_writePublic_(main, status, dateStr); }
+  catch (_) { return 'pending'; }
+}
+
+/** เขียนเฉพาะค่าสถานะที่อนุญาต และอัปเดตทั้งคู่ในครั้งเดียว */
 function p11t_writePublic_(main, status, dateStr) {
-  var iS = main.header.indexOf(P11T.PUBLIC_HEADERS.status), iU = main.header.indexOf(P11T.PUBLIC_HEADERS.updated);
-  if (iS === -1 || iU === -1 || main.header.lastIndexOf(P11T.PUBLIC_HEADERS.status) !== iS || main.header.lastIndexOf(P11T.PUBLIC_HEADERS.updated) !== iU) {
-    return 'skipped-no-header';
-  }
-  var a = main.sheet.getRange(main.rowNumber, iS + 1); a.setNumberFormat('@'); a.setValue(status || '');
-  var b = main.sheet.getRange(main.rowNumber, iU + 1); b.setNumberFormat('@'); b.setValue(dateStr);
+  var h = main.header;
+  var s = h.indexOf(P11T.PUBLIC_HEADERS.status), u = h.indexOf(P11T.PUBLIC_HEADERS.updated);
+  if (s < 34 || u !== s + 1 || h.lastIndexOf(h[s]) !== s || h.lastIndexOf(h[u]) !== u) return 'skipped-no-header';
+  var codeIndex = h.indexOf(P11T.MAIN_HEADERS.code);
+  if (codeIndex < 0 || main.sheet.getRange(main.rowNumber, codeIndex + 1).getValue() !== main.summary.code) return 'pending';
+  var allowed = ['เปิด', 'อยู่ระหว่างดำเนินการ', 'รอผลตรวจประสิทธิผล', 'ปิดงาน'];
+  if ((status && allowed.indexOf(status) === -1) || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return 'pending';
+  Sheets.Spreadsheets.batchUpdate({requests:[{updateCells:{
+    start:{sheetId:main.sheet.getSheetId(),rowIndex:main.rowNumber-1,columnIndex:s},
+    rows:p11t_batchRows_([[status || '', dateStr]]),fields:'userEnteredValue'
+  }}]}, p11t_props_().mainId);
   return 'written';
+}
+
+function api_syncSummary(code) {
+  return p11t_wrap_(function () {
+    var user = p11t_user_();
+    if (!user) throw p11t_err_('unauthenticated', 'ต้องลงชื่อเข้าใช้ด้วยบัญชีมหาวิทยาลัยมหิดล');
+    if (!p11t_props_().publishSummary) return { ok: true, publicWriteback: 'disabled' };
+    code = String(code || '').trim();
+    if (!/^INC-\d{8}-\d{6}$/.test(code)) throw p11t_err_('invalid-code', 'รูปแบบรหัสเหตุการณ์ไม่ถูกต้อง');
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(5000)) throw p11t_err_('busy', 'มีผู้บันทึกพร้อมกัน กรุณาลองใหม่');
+    try {
+      var rss = p11t_restricted_();
+      var role = p11t_aclRole_(rss, user);
+      if (role !== 'editor' && role !== 'admin') throw p11t_err_('forbidden', 'บัญชีนี้ไม่มีสิทธิ์อัปเดตสรุป');
+      var found = p11t_findCase_(rss, code);
+      if (!found.record) throw p11t_err_('not-found', 'ยังไม่มีรายละเอียดที่บันทึกสำหรับเหตุนี้');
+      return { ok: true, publicWriteback: p11t_tryPublish_(p11t_mainRow_(code), found.record.caseStatus,
+        String(found.record.updatedAt).slice(0, 10)) };
+    } finally { lock.releaseLock(); }
+  });
 }
 
 /** ส่งอีเมลมอบหมายงาน: แยกจากการบันทึก กันส่งซ้ำด้วย idempotency key */
@@ -428,8 +485,8 @@ function p11t_message_(code, url) {
 /** สร้างแท็บและหัวคอลัมน์ในสเปรดชีตจำกัดสิทธิ์ที่สร้างไว้แล้ว (ไม่ลบหรือแก้ข้อมูลที่มีอยู่) */
 function p11t_setupRestricted() {
   var cfg = p11t_props_();
-  var ss = SpreadsheetApp.openById(cfg.restrictedId);
-  var access = String(DriveApp.getFileById(cfg.restrictedId).getSharingAccess());
+  var ss = p11t_restricted_();
+  var access = 'PRIVATE';
   var plan = [[P11T.TABS.ACL, P11T.ACL_HEADERS], [P11T.TABS.CASES, p11t_caseCols_()], [P11T.TABS.AUDIT, P11T.AUDIT_HEADERS], [P11T.TABS.NOTIFY, P11T.NOTIFY_HEADERS]];
   var report = { sharingAccess: access, tabs: [] };
   plan.forEach(function (p) {
