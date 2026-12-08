@@ -56,7 +56,7 @@
 2. สร้างโปรเจกต์ Apps Script ใหม่ **ด้วยบัญชี @mahidol.ac.th** (ถ้าเป็นบัญชี gmail ระบบจะอ่านอีเมลผู้ใช้ไม่ได้และปฏิเสธทุกคน) วาง `Code.gs` และสร้างไฟล์ HTML ชื่อ `Tracking` วาง `Tracking.html`
 3. ใน Apps Script โปรเจกต์แยก เพิ่มบริการ **Google Sheets API (Sheets v4)** และอนุญาตด้วยบัญชีมหิดลที่ได้รับอนุญาตให้จัดการโครงการทดสอบ ไม่เปิดบริการใน Apps Script เดิม
 4. Project Settings → Script Properties ใส่ `MAIN_SPREADSHEET_ID` (ชีตต้นทางสมมติ), `RESTRICTED_SPREADSHEET_ID` (อีกไฟล์หนึ่ง), `ALLOWED_DOMAIN=mahidol.ac.th`, `NOTIFY_ENABLED=false`, `PUBLISH_SUMMARY=false`
-5. Run `p11t_setupRestricted` แล้วใส่รายชื่อในแท็บ ACL (email, role, active=TRUE)
+5. Run `p11t_setupRestricted_` จาก Apps Script editor (ไม่เปิดให้เรียกจากหน้าเว็บ) แล้วใส่รายชื่อในแท็บ ACL (email, role, active=TRUE)
 6. Deploy → New deployment → Web app: Execute as **Me**, Who has access **Anyone within Mahidol University** แล้วนำ URL ใส่ `TRACKING_URL`
 7. ทดสอบบัญชีมีสิทธิ์กับไม่มีสิทธิ์ ตรวจบันทึก, การขาดการตอบกลับ, รายงานเก่า, และ PDF แบบอ่านจากไฟล์สมมติ ก่อนพิจารณาขึ้นระบบจริง คงอีเมลปิดไว้
 
