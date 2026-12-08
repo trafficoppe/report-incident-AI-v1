@@ -483,8 +483,7 @@ function p11t_message_(code, url) {
 
 // ---------------------------------------------------------------- setup (เจ้าของบัญชีรันเอง)
 /** สร้างแท็บและหัวคอลัมน์ในสเปรดชีตจำกัดสิทธิ์ที่สร้างไว้แล้ว (ไม่ลบหรือแก้ข้อมูลที่มีอยู่) */
-function p11t_setupRestricted() {
-  var cfg = p11t_props_();
+function p11t_setupRestricted_() {
   var ss = p11t_restricted_();
   var access = 'PRIVATE';
   var plan = [[P11T.TABS.ACL, P11T.ACL_HEADERS], [P11T.TABS.CASES, p11t_caseCols_()], [P11T.TABS.AUDIT, P11T.AUDIT_HEADERS], [P11T.TABS.NOTIFY, P11T.NOTIFY_HEADERS]];
@@ -507,7 +506,7 @@ function p11t_setupRestricted() {
 }
 
 /** เพิ่มหัวคอลัมน์สถานะสรุป 2 ช่องต่อท้ายชีตหลัก (ตรวจว่าคอลัมน์ว่างก่อน) */
-function p11t_setupPublicHeaders() {
+function p11t_setupPublicHeaders_() {
   var cfg = p11t_props_();
   var sh = SpreadsheetApp.openById(cfg.mainId).getSheetByName(P11T.MAIN_SHEET_NAME);
   var lastCol = sh.getLastColumn();
