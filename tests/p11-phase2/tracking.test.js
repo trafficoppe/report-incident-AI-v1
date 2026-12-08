@@ -19,20 +19,20 @@ function run(name, fn) {
 }
 const J = o => JSON.parse(JSON.stringify(o));
 
-const MAIN_HEADER = ['วันเวลาที่บันทึก', 'ชื่อผู้รายงาน', 'วันที่เกิดเหตุ', 'สถานที่เกิดเหตุ', 'ประเภทเหตุการณ์', 'รหัสเหตุการณ์', 'AI สรุปรายงาน'];
-function setup({ user = 'editor1@mahidol.ac.th', sharing = 'PRIVATE', notify = 'false', publicHeaders = true, dupCode = false, mailFails = false } = {}) {
+const MAIN_HEADER = ['วันเวลาที่บันทึก', 'ชื่อผู้รายงาน', 'วันที่เกิดเหตุ', 'สถานที่เกิดเหตุ', 'ประเภทเหตุการณ์', 'รหัสเหตุการณ์', 'AI สรุปรายงาน', ...Array.from({length:27}, (_,i) => 'หัวคอลัมน์จำลอง '+i)];
+function setup({ user = 'editor1@mahidol.ac.th', sharing = 'PRIVATE', notify = 'false', publicHeaders = true, publish = 'true', dupCode = false, mailFails = false } = {}) {
   const header = MAIN_HEADER.concat(publicHeaders ? ['สถานะติดตาม P-11', 'อัปเดตติดตามล่าสุด'] : []);
   const mainRows = [header,
     ['01/12/2026 10:00:00', 'ผู้รายงานสมมติ', '2026-12-01', 'จุดสมมติ A', 'เพลิงไหม้', 'INC-20261201-100000', 'AI สมมติ'],
     ['01/12/2026 11:00:00', 'ผู้รายงานสมมติ', '2026-12-01', 'จุดสมมติ B', 'อุบัติเหตุทั่วไป', 'INC-20261201-110000', 'AI สมมติ']];
   if (dupCode) mainRows.push(['01/12/2026 12:00:00', 'x', '2026-12-01', 'จุดสมมติ C', 'อื่นๆ', 'INC-20261201-110000', '']);
-  const main = new MockSpreadsheet('MAIN', [new MockSheet('รายงานเหตุการณ์', mainRows, 30)]);
+  const main = new MockSpreadsheet('MAIN', [new MockSheet('รายงานเหตุการณ์', mainRows, 50)]);
   const restricted = new MockSpreadsheet('RESTR', [
     new MockSheet('ACL', [['email', 'role', 'active', 'note'],
       ['editor1@mahidol.ac.th', 'editor', true, ''], ['admin1@mahidol.ac.th', 'admin', true, ''],
       ['viewer1@mahidol.ac.th', 'viewer', true, ''], ['old@mahidol.ac.th', 'editor', false, '']], 4)]);
   const env = makeEnv({ byId: { MAIN: main, RESTR: restricted }, user, mailFails,
-    props: { MAIN_SPREADSHEET_ID: 'MAIN', RESTRICTED_SPREADSHEET_ID: 'RESTR', TRACKING_URL: 'https://script.google.com/a/macros/mahidol.ac.th/s/MOCK/exec', ALLOWED_DOMAIN: 'mahidol.ac.th', NOTIFY_ENABLED: notify } });
+    props: { MAIN_SPREADSHEET_ID: 'MAIN', RESTRICTED_SPREADSHEET_ID: 'RESTR', TRACKING_URL: 'https://script.google.com/a/macros/mahidol.ac.th/s/MOCK/exec', ALLOWED_DOMAIN: 'mahidol.ac.th', NOTIFY_ENABLED: notify, PUBLISH_SUMMARY: publish } });
   env.DriveApp = { getFileById: () => ({ getSharingAccess: () => env.__sharing }) };
   env.__sharing = sharing;
   load(env, CODE_GS);
@@ -82,8 +82,8 @@ run('editor บันทึกด้วยรหัสเดิม แล้ว�
   const after = J(mainSheet.rows);
   // เปลี่ยนเฉพาะ 2 ช่องสถานะสรุปของแถว C1
   const diffs = [];
-  after.forEach((r, i) => r.forEach((v, j) => { if ((before[i] || [])[j] !== v) diffs.push([i, j, v]); }));
-  assert.deepEqual(diffs.map(d => [d[0], d[1]]), [[1, 7], [1, 8]]);
+  after.forEach((r, i) => r.forEach((v, j) => { if (((before[i] || [])[j] ?? '') !== v) diffs.push([i, j, v]); }));
+  assert.deepEqual(diffs.map(d => [d[0], d[1]]), [[1, 34], [1, 35]]);
   assert.equal(diffs[0][2], 'อยู่ระหว่างดำเนินการ');
   assert.ok(!JSON.stringify(after).includes('ชื่อพยานสมมติ'), 'ข้อมูลจำกัดสิทธิ์ไม่ไปชีตหลัก');
 });
@@ -226,8 +226,44 @@ run('ตั้งค่าคอลัมน์สถานะสรุปใน
   const { env, mainSheet } = setup({ publicHeaders: false });
   const before = J(mainSheet.rows);
   const r = J(env.p11t_setupPublicHeaders());
-  assert.equal(r.ok, true); assert.equal(r.startCol, 8);
-  assert.deepEqual(J(mainSheet.rows[0].slice(0, 7)), before[0]);
-  assert.deepEqual(J(mainSheet.rows[0].slice(7)), ['สถานะติดตาม P-11', 'อัปเดตติดตามล่าสุด']);
+  assert.equal(r.ok, true); assert.equal(r.startCol, 35);
+  assert.deepEqual(J(mainSheet.rows[0].slice(0, 34)), before[0]);
+  assert.deepEqual(J(mainSheet.rows[0].slice(34)), ['สถานะติดตาม P-11', 'อัปเดตติดตามล่าสุด']);
   assert.equal(J(env.p11t_setupPublicHeaders()).already, true);
+});
+
+run('atomic batch rejected: leaves Cases and AuditLog unchanged', () => {
+ const {env, tab} = setup();
+ env.__failBatchId='RESTR';
+ assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},req(),0).error,'write-unconfirmed');
+ assert.equal(tab('Cases').getLastRow(),1);
+ assert.equal(tab('AuditLog').getLastRow(),1);
+});
+run('lost receipt after commit: same request acknowledges without duplication', () => {
+ const {env,tab} = setup();
+ const id=req(); env.__loseReceiptId='RESTR';
+ assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},id,0).error,'write-unconfirmed');
+ env.__loseReceiptId='';
+ assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},id,0).duplicate,true);
+ assert.equal(tab('Cases').getLastRow(),2);
+ assert.equal(tab('AuditLog').getLastRow(),2);
+ assert.equal(env.api_saveCase(C1,{caseStatus:'ปิดงาน'},id,0).error,'request-conflict');
+ env.__user='stranger@mahidol.ac.th';
+ assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},id,0).error,'forbidden');
+});
+run('summary failure leaves details saved; authorized retry updates summary only', () => {
+ const {env,tab,mainSheet}=setup();
+ const before=J(mainSheet.rows); env.__failBatchId='MAIN';
+ const res=env.api_saveCase(C1,{caseStatus:'เปิด'},req(),0);
+ assert.equal(res.ok,true); assert.equal(res.publicWriteback,'pending');
+ assert.deepEqual(mainSheet.rows,before);
+ env.__failBatchId='';
+ assert.equal(env.api_syncSummary(C1).publicWriteback,'written');
+ assert.equal(tab('Cases').getLastRow(),2);
+ assert.equal(tab('AuditLog').getLastRow(),2);
+});
+run('publish feature defaults off and does not write main sheet', () => {
+ const {env,mainSheet}=setup({publish:''}); const before=J(mainSheet.rows);
+ assert.equal(env.api_saveCase(C1,{caseStatus:'เปิด'},req(),0).publicWriteback,'disabled');
+ assert.deepEqual(mainSheet.rows,before);
 });
